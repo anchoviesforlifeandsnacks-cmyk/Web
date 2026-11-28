@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>TikTok Multi-Screen Sync</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js for Procedural Ambient Audio & Beat Sync -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        /* ===================================================================== */
+        /* AUTHENTIC TIKTOK DESIGN TOKENS                                        */
+        /* ===================================================================== */
+        :root {
+            --bezel-gap: 0px;
+            --tt-bg: #000000;
+            --tt-surface: #121212;
+            --tt-elevated: #161823;
+            --tt-border: rgba(255, 255, 255, 0.12);
+            --tt-rose: #FE2C55;
+            --tt-cyan: #25F4EE;
+            --tt-gold: #FACE15;
+            --tt-verified: #20D5EC;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--tt-bg);
+            color: #ffffff;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* ===================================================================== */
+        /* MULTI-SCREEN STAGE GEOMETRY (HORIZONTAL & VERTICAL STRETCHING)        */
+        /* ===================================================================== */
+        #master-stage {
+            position: relative;
+            background: #000000;
+            transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), width 0.25s ease, height 0.25s ease;
+            will-change: transform;
+        }
+
+        /* Solo Phone Mode (100% single screen) */
+        #master-stage.role-solo {
+            width: 100vw;
+            height: 100vh;
+            transform: translate3d(0, 0, 0);
+        }
+
+        /* Horizontal Split: 200vw wide x 100vh tall */
+        #master-stage.role-left {
+            width: 200vw;
+            height: 100vh;
+            transform: translate3d(0, 0, 0);
+        }
+        #master-stage.role-right {
+            width: 200vw;
+            height: 100vh;
+            transform: translate3d(calc(-100vw - var(--bezel-gap)), 0, 0);
+        }
+
+        /* Vertical Split: 100vw wide x 200vh tall */
+        #master-stage.role-top {
+            width: 100vw;
+            height: 200vh;
+            transform: translate3d(0, 0, 0);
+        }
+        #master-stage.role-bottom {
+            width: 100vw;
+            height: 200vh;
+            transform: translate3d(0, calc(-100vh - var(--bezel-gap)), 0);
+        }
+
+        /* 2-Screen Preview Modes (Fits both screens into 1 viewport with bezel line) */
+        #master-stage.role-preview-h,
+        #master-stage.role-preview-v {
+            width: 100vw;
+            height: 100vh;
+            transform: translate3d(0, 0, 0);
+        }
+
+        /* ===================================================================== */
+        /* TIKTOK SIGNATURE ANIMATIONS & VINYL GROOVES                           */
+        /* ===================================================================== */
+        @keyframes vinyl-spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .animate-vinyl {
+            animation: vinyl-spin 5.2s linear infinite;
+        }
+        .paused-anim {
+            animation-play-state: paused !important;
+        }
+
+        .vinyl-disc {
+            background: radial-gradient(circle at center,
+                #18181b 0%,
+                #18181b 38%,
+                #27272a 40%,
+                #09090b 43%,
+                #27272a 55%,
+                #09090b 58%,
+                #1f1f23 72%,
+                #09090b 100%);
+        }
+
+        @keyframes float-note-1 {
+            0% { opacity: 0; transform: translate(0, 0) scale(0.55) rotate(-12deg); }
+            30% { opacity: 1; }
+            100% { opacity: 0; transform: translate(-24px, -40px) scale(1.15) rotate(16deg); }
+        }
+        @keyframes float-note-2 {
+            0% { opacity: 0; transform: translate(0, 0) scale(0.55) rotate(12deg); }
+            30% { opacity: 1; }
+            100% { opacity: 0; transform: translate(-14px, -48px) scale(1.08) rotate(-18deg); }
+        }
+        .note-particle-1 { animation: float-note-1 2.4s ease-out infinite; }
+        .note-particle-2 { animation: float-note-2 2.4s ease-out 1.2s infinite; }
+
+        @keyframes marquee-scroll {
+            0% { transform: translateX(0%); }
+            100% { transform: translateX(-50%); }
+        }
+        .animate-marquee {
+            display: inline-flex;
+            white-space: nowrap;
+            animation: marquee-scroll 10.5s linear infinite;
+        }
+
+        @keyframes heart-burst-pop {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.2) rotate(-16deg); }
+            24% { opacity: 1; transform: translate(-50%, -50%) scale(1.28) rotate(8deg); }
+            55% { opacity: 1; transform: translate(-50%, -68%) scale(1.0) rotate(-4deg); }
+            100% { opacity: 0; transform: translate(-50%, -128%) scale(1.35) rotate(6deg); }
+        }
+        .double-tap-heart {
+            position: absolute;
+            pointer-events: none;
+            z-index: 65;
+            animation: heart-burst-pop 0.85s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            filter: drop-shadow(0 4px 20px rgba(254, 44, 85, 0.75));
+        }
+
+        @keyframes icon-like-bounce {
+            0% { transform: scale(1); }
+            35% { transform: scale(1.42); }
+            70% { transform: scale(0.88); }
+            100% { transform: scale(1); }
+        }
+        .animate-like-bounce {
+            animation: icon-like-bounce 0.36s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* TikTok Text & Drop Shadows */
+        .tt-text-shadow {
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.82), 0 0 10px rgba(0, 0, 0, 0.35);
+        }
+        .tt-icon-shadow {
+            filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65));
+        }
+
+        /* Custom Scrollbars */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Range Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.16);
+            height: 6px;
+            border-radius: 999px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #25F4EE;
+            border: 2px solid #000000;
+            box-shadow: 0 0 10px rgba(37, 244, 238, 0.75);
+            cursor: pointer;
+        }
+
+        /* Scrubber Track Hover Thickening */
+        #scrubber-track {
+            transition: height 0.15s ease, background-color 0.15s ease;
+        }
+        #scrubber-track:hover {
+            height: 6px;
+            background-color: rgba(255, 255, 255, 0.35);
+        }
+    </style>
+</head>
+<body class="bg-black text-white w-screen h-screen overflow-hidden">
+
+    <!-- ===================================================================== -->
+    <!-- TOAST NOTIFICATION BANNER                                             -->
+    <!-- ===================================================================== -->
+    <div id="toast-pill" class="fixed top-16 left-1/2 -translate-x-1/2 z-[90] pointer-events-none opacity-0 transition-opacity duration-300 bg-[#161823]/95 border border-white/15 text-white text-xs font-semibold px-4 py-2 rounded-lg shadow-2xl backdrop-blur-md">
+        Synced
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- OUTER VIEWPORT CLIP & STRETCHED MULTI-SCREEN STAGE                    -->
+    <!-- ===================================================================== -->
+    <div id="viewport-clip" class="relative w-screen h-screen overflow-hidden bg-black">
+        <div id="master-stage" class="role-solo">
+
+            <!-- Primary HTML5 MP4 Video Player -->
+            <video id="primary-video" class="w-full h-full object-cover" autoplay loop playsinline muted></video>
+
+            <!-- Official TikTok Embed Player Container (v1 Player + v2 Fallback) -->
+            <div id="tiktok-embed-wrapper" class="hidden w-full h-full relative bg-black flex items-center justify-center overflow-hidden">
+                <iframe
+                    id="tiktok-iframe"
+                    class="w-full h-full border-0 pointer-events-none"
+                    referrerpolicy="strict-origin-when-cross-origin"
+                    allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                    allowfullscreen>
+                </iframe>
+
+                <!-- Transparent Gesture-Capture Shield over Iframe so Swipes & Double-Taps Never Trap -->
+                <div id="iframe-gesture-shield" class="absolute inset-0 z-10 bg-transparent"></div>
+
+                <!-- Optional Direct Interact Button if User Wants to Tap Inside TikTok Player -->
+                <button id="iframe-interact-btn" onclick="toggleIframePointerMode(event)" class="hidden absolute top-16 right-3.5 z-30 px-2.5 py-1 rounded-full bg-[#161823]/90 border border-white/15 text-[11px] font-semibold text-white/90 hover:text-white backdrop-blur-md shadow-lg">
+                    <i class="fa-solid fa-hand-pointer text-[#25F4EE] mr-1"></i>
+                    <span id="iframe-interact-label">Tap Player</span>
+                </button>
+            </div>
+
+            <!-- High-FPS Procedural Visual Fallback Canvas -->
+            <canvas id="fallback-canvas" class="w-full h-full block hidden"></canvas>
+
+            <!-- Authentic Bottom Vignette Gradient for Crisp White Text Legibility -->
+            <div class="fixed inset-x-0 bottom-12 h-56 bg-gradient-to-t from-black/85 via-black/35 to-transparent pointer-events-none z-20"></div>
+
+            <!-- Simulated Bezel Seams for 2-Screen Preview Modes -->
+            <div id="preview-seam-h" class="hidden absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-2 bg-[#121212] border-x border-white/25 z-30 pointer-events-none"></div>
+            <div id="preview-seam-v" class="hidden absolute left-0 right-0 top-1/2 -translate-y-1/2 h-2 bg-[#121212] border-y border-white/25 z-30 pointer-events-none"></div>
+
+            <!-- Center Pause Indicator (TikTok Translucent Play Triangle) -->
+            <div id="pause-indicator" class="hidden fixed inset-0 z-20 flex items-center justify-center pointer-events-none">
+                <div class="w-20 h-20 rounded-full bg-black/45 backdrop-blur-sm flex items-center justify-center">
+                    <i class="fa-solid fa-play text-4xl text-white/90 ml-1.5 tt-icon-shadow"></i>
+                </div>
+            </div>
+
+            <!-- =============================================================== -->
+            <!-- TOP BAR: SYNC STATUS PILL + TIKTOK FEED TABS + REAL TT TOGGLE   -->
+            <!-- =============================================================== -->
+            <header class="fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-3 pt-3 pb-2.5 bg-gradient-to-b from-black/75 via-black/30 to-transparent pointer-events-none">
+                <!-- Left: Sleek Multi-Screen Room Pill -->
+                <button onclick="openModal('sync-modal')" class="pointer-events-auto flex items-center gap-1.5 bg-[#161823]/85 hover:bg-[#161823] border border-white/15 backdrop-blur-md px-2.5 py-1.5 rounded-full text-[11px] font-bold shadow-lg transition active:scale-95">
+                    <span id="peer-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span id="pill-room-text" class="text-[#25F4EE] font-mono">----</span>
+                    <span class="text-white/25">|</span>
+                    <span id="pill-role-text" class="text-white">Solo</span>
+                    <span id="paired-count-badge" class="hidden px-1.5 py-0.2 rounded-full bg-[#FE2C55] text-white text-[10px] font-black">2</span>
+                </button>
+
+                <!-- Center: Authentic TikTok Explore / Following / For You Tabs -->
+                <nav class="pointer-events-auto flex items-center gap-3.5 sm:gap-5 text-[15px] font-bold tracking-tight tt-text-shadow">
+                    <button id="tab-explore" onclick="switchFeedTab('Explore')" class="relative pb-1.5 text-white/65 hover:text-white transition">Explore</button>
+                    <button id="tab-following" onclick="switchFeedTab('Following')" class="relative pb-1.5 text-white/65 hover:text-white transition">Following</button>
+                    <button id="tab-foryou" onclick="switchFeedTab('For You')" class="relative pb-1.5 text-white transition">For You</button>
+                </nav>
+
+                <!-- Right: Real TikTok Toggle Switch + Sound Mute -->
+                <div class="pointer-events-auto flex items-center gap-1.5">
+                    <button id="top-real-tt-btn" onclick="toggleRealTikTokMode()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#161823]/85 hover:bg-[#161823] border border-white/15 backdrop-blur-md text-[11px] font-bold transition active:scale-95" title="Toggle Real TikTok Embeds ON/OFF">
+                        <i class="fa-brands fa-tiktok text-[11px] text-[#25F4EE]"></i>
+                        <span id="top-real-tt-label" class="text-white">ON</span>
+                    </button>
+                    <button onclick="toggleMute()" class="w-8 h-8 rounded-full bg-[#161823]/85 hover:bg-[#161823] border border-white/15 backdrop-blur-md flex items-center justify-center transition active:scale-95" title="Toggle Audio (M)">
+                        <i id="mute-icon" class="fa-solid fa-volume-xmark text-xs text-[#FE2C55]"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- FLOATING LIVE COMMENTS TICKER -->
+            <div id="floating-comments-feed" class="fixed top-16 left-3.5 z-30 flex flex-col gap-1.5 pointer-events-none max-w-xs"></div>
+
+            <!-- =============================================================== -->
+            <!-- RIGHT SIDE AUTHENTIC TIKTOK ACTION COLUMN                       -->
+            <!-- =============================================================== -->
+            <aside class="fixed right-2.5 bottom-20 z-40 flex flex-col items-center gap-4 pointer-events-auto">
+                <!-- Creator Avatar + Overlapping #FE2C55 '+' Badge -->
+                <button onclick="toggleFollow()" class="relative w-12 h-12 rounded-full p-[1.5px] bg-white shadow-xl tt-icon-shadow active:scale-95 transition mb-1">
+                    <img id="creator-avatar-img" src="https://placehold.co/100x100/161823/ffffff?text=TT" alt="Creator" class="w-full h-full rounded-full object-cover bg-[#161823]">
+                    <span id="avatar-follow-badge" class="absolute -bottom-2 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-[#FE2C55] text-white flex items-center justify-center text-[11px] font-black shadow-md transition">
+                        <i id="avatar-follow-icon" class="fa-solid fa-plus"></i>
+                    </span>
+                </button>
+
+                <!-- Like Heart -->
+                <button onclick="handleLikeButton()" class="flex flex-col items-center gap-1 tt-icon-shadow active:scale-90 transition">
+                    <i id="action-heart-icon" class="fa-solid fa-heart text-[32px] text-white transition-colors"></i>
+                    <span id="action-like-count" class="text-[12px] font-semibold text-white tt-text-shadow">0</span>
+                </button>
+
+                <!-- Comments -->
+                <button onclick="openCommentsDrawer()" class="flex flex-col items-center gap-1 tt-icon-shadow active:scale-90 transition">
+                    <i class="fa-solid fa-comment-dots text-[31px] text-white"></i>
+                    <span id="action-comment-count" class="text-[12px] font-semibold text-white tt-text-shadow">0</span>
+                </button>
+
+                <!-- Favorites / Bookmark (#FACE15 TikTok Gold when active) -->
+                <button onclick="toggleBookmark()" class="flex flex-col items-center gap-1 tt-icon-shadow active:scale-90 transition">
+                    <i id="action-bookmark-icon" class="fa-solid fa-bookmark text-[30px] text-white transition-colors"></i>
+                    <span id="action-bookmark-count" class="text-[12px] font-semibold text-white tt-text-shadow">0</span>
+                </button>
+
+                <!-- Share / Add Stream -->
+                <button onclick="openModal('add-video-modal')" class="flex flex-col items-center gap-1 tt-icon-shadow active:scale-90 transition">
+                    <i class="fa-solid fa-share text-[30px] text-white"></i>
+                    <span id="action-share-count" class="text-[12px] font-semibold text-white tt-text-shadow">0</span>
+                </button>
+
+                <!-- Grooved Vinyl Disc + Floating Musical Notes -->
+                <div class="relative mt-1">
+                    <i class="fa-solid fa-music text-[#25F4EE] text-[11px] absolute -top-2 -left-2 note-particle-1 pointer-events-none"></i>
+                    <i class="fa-solid fa-music text-[#FE2C55] text-[11px] absolute -top-3 left-2 note-particle-2 pointer-events-none"></i>
+                    <div id="spinning-vinyl" class="w-12 h-12 rounded-full vinyl-disc border border-white/15 p-2.5 animate-vinyl shadow-2xl flex items-center justify-center">
+                        <img id="vinyl-cover-img" src="https://placehold.co/100x100/000000/25f4ee?text=TT" alt="Disc" class="w-full h-full rounded-full object-cover">
+                    </div>
+                </div>
+            </aside>
+
+            <!-- =============================================================== -->
+            <!-- BOTTOM LEFT CREATOR METADATA, VERIFIED BADGE & SOUND MARQUEE    -->
+            <!-- =============================================================== -->
+            <section class="fixed bottom-16 left-3.5 right-20 z-30 pointer-events-none space-y-1.5">
+                <div class="flex items-center gap-1.5 pointer-events-auto">
+                    <span id="meta-author" class="font-bold text-[15px] text-white tt-text-shadow">@creator</span>
+                    <!-- TikTok Verified Cyan Checkmark (#20D5EC) -->
+                    <span id="meta-verified-badge" class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-[#20D5EC] text-black text-[9px] font-black shadow">
+                        <i class="fa-solid fa-check"></i>
+                    </span>
+                    <span id="meta-mode-badge" class="ml-1 text-[10px] font-bold px-2 py-0.5 rounded bg-white/15 backdrop-blur-md text-white/95">HD MP4</span>
+                </div>
+
+                <div class="pointer-events-auto">
+                    <p id="meta-caption" class="text-[13px] text-white/95 leading-[1.35] tt-text-shadow line-clamp-2"></p>
+                    <button id="caption-more-btn" onclick="toggleCaptionExpand()" class="hidden text-[12px] font-bold text-white/75 hover:text-white mt-0.5">more</button>
+                </div>
+
+                <div class="flex items-center gap-2 text-[13px] text-white/95 max-w-[235px] overflow-hidden tt-text-shadow pt-0.5">
+                    <i class="fa-solid fa-music text-[11px] shrink-0"></i>
+                    <div class="overflow-hidden whitespace-nowrap">
+                        <div class="animate-marquee">
+                            <span id="meta-sound-1" class="mr-8">Original Sound</span>
+                            <span id="meta-sound-2" class="mr-8">Original Sound</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- HAIRLINE SCRUBBER PROGRESS BAR -->
+            <div id="scrubber-track" class="fixed bottom-12 left-0 right-0 h-[2px] bg-white/25 z-40 cursor-pointer">
+                <div id="scrubber-fill" class="h-full bg-white w-0"></div>
+            </div>
+
+            <!-- =============================================================== -->
+            <!-- AUTHENTIC 5-TAB BOTTOM NAVIGATION BAR                           -->
+            <!-- =============================================================== -->
+            <nav class="fixed bottom-0 left-0 right-0 h-12 bg-black border-t border-white/10 z-40 flex items-center justify-around px-1 text-[10px] font-semibold">
+                <button onclick="switchBottomTab('Home')" class="flex flex-col items-center justify-center gap-0.5 text-white w-14">
+                    <i class="fa-solid fa-house text-[17px]"></i>
+                    <span>Home</span>
+                </button>
+                <button onclick="switchFeedTab('Following')" class="flex flex-col items-center justify-center gap-0.5 text-white/60 hover:text-white transition w-14">
+                    <i class="fa-solid fa-user-group text-[16px]"></i>
+                    <span>Friends</span>
+                </button>
+                <!-- Authentic TikTok Dual-Layer Cyan/Magenta '+' Button -->
+                <button onclick="openModal('add-video-modal')" class="flex items-center justify-center px-2 active:scale-95 transition" title="Add TikTok URL or Video Stream">
+                    <span class="relative inline-flex items-center justify-center w-[42px] h-[27px] rounded-[7px] bg-white text-black font-black text-base shadow-[3px_0_0_#FE2C55,-3px_0_0_#25F4EE]">
+                        <i class="fa-solid fa-plus text-sm"></i>
+                    </span>
+                </button>
+                <button onclick="openCommentsDrawer()" class="relative flex flex-col items-center justify-center gap-0.5 text-white/60 hover:text-white transition w-14">
+                    <i class="fa-regular fa-message text-[17px]"></i>
+                    <span>Inbox</span>
+                    <span id="inbox-unread-dot" class="absolute top-0.5 right-3.5 w-2 h-2 rounded-full bg-[#FE2C55]"></span>
+                </button>
+                <button onclick="openModal('sync-modal')" class="flex flex-col items-center justify-center gap-0.5 text-white/60 hover:text-white transition w-14">
+                    <i class="fa-solid fa-display text-[16px]"></i>
+                    <span>Screens</span>
+                </button>
+            </nav>
+
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- COMMENTS DRAWER (#121212 / #161823 AUTHENTIC TIKTOK DARK SHEET)       -->
+    <!-- ===================================================================== -->
+    <div id="comments-drawer" class="fixed inset-x-0 bottom-0 z-50 translate-y-full transition-transform duration-300 bg-[#121212] border-t border-white/10 rounded-t-2xl max-w-xl mx-auto flex flex-col shadow-2xl" style="height: 60vh;">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-white/10">
+            <span class="w-8"></span>
+            <span class="text-[13px] font-bold text-white"><span id="drawer-comment-total">0</span> comments</span>
+            <button onclick="closeCommentsDrawer()" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-white/75">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+        </div>
+        <div id="drawer-comments-list" class="flex-1 overflow-y-auto p-4 space-y-4 no-scrollbar"></div>
+        <form id="drawer-comment-form" class="p-3 border-t border-white/10 bg-[#161823] flex items-center gap-2">
+            <input id="drawer-comment-input" type="text" maxlength="140" placeholder="Add comment..." class="flex-1 bg-white/10 rounded-full px-4 py-2 text-xs text-white placeholder-white/45 focus:outline-none focus:ring-1 focus:ring-[#25F4EE]">
+            <button type="submit" class="w-9 h-9 rounded-full bg-[#FE2C55] hover:bg-[#ff3b61] text-white flex items-center justify-center transition active:scale-95">
+                <i class="fa-solid fa-arrow-up text-xs"></i>
+            </button>
+        </form>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MULTI-SCREEN SYNC, REAL TIKTOK TOGGLE & LAYOUT MODAL                  -->
+    <!-- ===================================================================== -->
+    <div id="sync-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div class="bg-[#161823] border border-white/15 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto no-scrollbar">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-base font-extrabold text-white">Multi-Screen & Feed Settings</h2>
+                    <p id="sync-telemetry-label" class="text-[11px] text-white/55">Multi-Device Sync Active</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="modal-conn-status" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">Ready</span>
+                    <button onclick="closeModal('sync-modal')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/15 flex items-center justify-center text-white/80">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- REAL TIKTOK VIDEOS ON/OFF TOGGLE CARD -->
+            <div class="bg-[#121212] border border-white/10 rounded-xl p-3.5 flex items-center justify-between gap-3">
+                <div class="space-y-0.5">
+                    <div class="flex items-center gap-1.5">
+                        <i class="fa-brands fa-tiktok text-xs text-[#25F4EE]"></i>
+                        <span class="text-xs font-bold text-white">Real TikTok Embed Videos</span>
+                    </div>
+                    <p class="text-[11px] text-white/50">Turn OFF for pure uninterrupted 60fps MP4 streams</p>
+                </div>
+                <button id="modal-real-tt-switch" onclick="toggleRealTikTokMode()" role="switch" aria-checked="true" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-[#FE2C55] transition-colors duration-200 focus:outline-none">
+                    <span id="modal-real-tt-knob" class="pointer-events-none inline-block h-6 w-6 translate-x-5 transform rounded-full bg-white shadow-md transition duration-200"></span>
+                </button>
+            </div>
+
+            <!-- 4-Digit Room Code Box -->
+            <div class="bg-[#121212] border border-white/10 rounded-xl p-3.5 space-y-2.5">
+                <label class="text-[11px] font-bold uppercase tracking-wider text-white/55">4-Digit Sync Room</label>
+                <div class="flex items-center gap-2">
+                    <input id="room-input" type="text" maxlength="4" inputmode="numeric" placeholder="7841" class="w-full bg-[#161823] border border-white/15 rounded-lg px-3 py-2 text-center font-mono text-lg font-extrabold tracking-[0.35em] text-[#25F4EE] focus:outline-none focus:border-[#25F4EE]">
+                    <button onclick="joinEnteredRoom()" class="px-3.5 py-2 rounded-lg bg-[#25F4EE] text-black font-extrabold text-xs uppercase active:scale-95 transition">Join</button>
+                    <button onclick="generateNewRoom()" class="p-2.5 rounded-lg bg-white/10 hover:bg-white/15 text-white active:scale-95 transition" title="Random Room">
+                        <i class="fa-solid fa-dice"></i>
+                    </button>
+                </div>
+                <button onclick="copyQuickPairLink()" class="w-full py-2 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-bold text-[#25F4EE] flex items-center justify-center gap-2 transition active:scale-95">
+                    <i class="fa-solid fa-link"></i>
+                    <span id="quick-pair-btn-label">Copy Quick Pair Link (Right Screen)</span>
+                </button>
+            </div>
+
+            <!-- Screen Position Cards -->
+            <div class="space-y-2">
+                <label class="text-[11px] font-bold uppercase tracking-wider text-white/55">This Device's Position</label>
+                <div class="grid grid-cols-3 gap-2 text-xs font-bold">
+                    <button id="btn-role-left" onclick="setScreenRole('left')" class="role-card p-2.5 rounded-xl border border-white/10 bg-[#121212] flex flex-col items-center gap-1 transition">
+                        <i class="fa-solid fa-arrow-left text-[#25F4EE]"></i>
+                        <span>Left</span>
+                        <span class="text-[10px] text-white/45 font-normal">0–100vw</span>
+                    </button>
+                    <button id="btn-role-right" onclick="setScreenRole('right')" class="role-card p-2.5 rounded-xl border border-white/10 bg-[#121212] flex flex-col items-center gap-1 transition">
+                        <i class="fa-solid fa-arrow-right text-[#FE2C55]"></i>
+                        <span>Right</span>
+                        <span class="text-[10px] text-white/45 font-normal">100–200vw</span>
+                    </button>
+                    <button id="btn-role-solo" onclick="setScreenRole('solo')" class="role-card p-2.5 rounded-xl border border-white/10 bg-[#121212] flex flex-col items-center gap-1 transition">
+                        <i class="fa-solid fa-mobile-screen text-white"></i>
+                        <span>Solo</span>
+                        <span class="text-[10px] text-white/45 font-normal">100% Full</span>
+                    </button>
+                    <button id="btn-role-top" onclick="setScreenRole('top')" class="role-card p-2.5 rounded-xl border border-white/10 bg-[#121212] flex flex-col items-center gap-1 transition">
+                        <i class="fa-solid fa-arrow-up text-[#25F4EE]"></i>
+                        <span>Top</span>
+                        <span class="text-[10px] text-white/45 font-normal">0–100vh</span>
+                    </button>
+                    <button id="btn-role-bottom" onclick="setScreenRole('bottom')" class="role-card p-2.5 rounded-xl border border-white/10 bg-[#121212] flex flex-col items-center gap-1 transition">
+                        <i class="fa-solid fa-arrow-down text-[#FE2C55]"></i>
+                        <span>Bottom</span>
+                        <span class="text-[10px] text-white/45 font-normal">100–200vh</span>
+                    </button>
+                    <button id="btn-role-preview-h" onclick="setScreenRole('preview-h')" class="role-card p-2.5 rounded-xl border border-white/10 bg-[#121212] flex flex-col items-center gap-1 transition">
+                        <i class="fa-solid fa-table-columns text-[#FACE15]"></i>
+                        <span>2-Screen H</span>
+                        <span class="text-[10px] text-white/45 font-normal">Preview</span>
+                    </button>
+                    <button id="btn-role-preview-v" onclick="setScreenRole('preview-v')" class="role-card col-span-3 p-2 rounded-xl border border-white/10 bg-[#121212] flex items-center justify-center gap-2 transition">
+                        <i class="fa-solid fa-grip-lines text-[#FACE15]"></i>
+                        <span>2-Screen Vertical Stacked Preview (Top + Bottom)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bezel Gap Calibration -->
+            <div class="bg-[#121212] border border-white/10 rounded-xl p-3 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-white/85">Bezel Gap Offset</span>
+                    <div class="flex items-center gap-2">
+                        <span id="bezel-readout" class="font-mono font-bold text-[#25F4EE]">0 px</span>
+                        <button onclick="resetBezel()" class="text-[10px] px-2 py-0.5 rounded bg-white/10 hover:bg-white/15 text-white/80">Reset</button>
+                    </div>
+                </div>
+                <input id="bezel-range" type="range" min="-80" max="120" value="0" class="w-full">
+            </div>
+
+            <button onclick="closeModal('sync-modal')" class="w-full py-2.5 rounded-xl bg-[#FE2C55] hover:bg-[#ff3b61] text-white font-bold text-xs uppercase tracking-wider active:scale-95 transition">
+                Done
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ADD TIKTOK URL OR CUSTOM MP4 MODAL                                    -->
+    <!-- ===================================================================== -->
+    <div id="add-video-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div class="bg-[#161823] border border-white/15 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-base font-extrabold text-white">Add TikTok URL or Video Stream</h2>
+                <button onclick="closeModal('add-video-modal')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/15 flex items-center justify-center text-white/80">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="space-y-2.5">
+                <input id="custom-video-input" type="text" placeholder="Paste TikTok URL (tiktok.com/@.../video/...) or .mp4 URL..." class="w-full bg-[#121212] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#25F4EE]">
+                <input id="custom-caption-input" type="text" placeholder="Optional caption or #hashtags..." class="w-full bg-[#121212] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#FE2C55]">
+                <button onclick="submitCustomVideo()" class="w-full py-2.5 rounded-xl bg-[#FE2C55] hover:bg-[#ff3b61] text-white font-bold text-xs uppercase tracking-wider active:scale-95 transition">
+                    Load & Sync Across Screens
+                </button>
+            </div>
+
+            <div class="space-y-1.5">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-white/50">Verified TikTok Embeds</p>
+                <button onclick="quickLoadTikTokId('7252269798455840027', '@tiktok', 'Synced TikTok Official Embed stretched across dual screens! 🎬✨ #TikTok #DualScreen')" class="w-full text-left px-3 py-2.5 rounded-xl bg-[#121212] hover:bg-white/10 border border-white/10 text-xs font-semibold flex items-center justify-between transition">
+                    <span>@tiktok — Official Showcase Embed</span>
+                    <i class="fa-solid fa-play text-[#25F4EE]"></i>
+                </button>
+                <button onclick="quickLoadTikTokId('6718335390845095173', '@zachking', 'Visual illusion stretched across two screens! 🎩✨ #Magic #ZachKing #DualScreen')" class="w-full text-left px-3 py-2.5 rounded-xl bg-[#121212] hover:bg-white/10 border border-white/10 text-xs font-semibold flex items-center justify-between transition">
+                    <span>@zachking — Classic Illusion Embed</span>
+                    <i class="fa-solid fa-play text-[#FE2C55]"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- CORE APPLICATION SCRIPT (FIREBASE + BROADCAST + REAL TIKTOK ENGINE)   -->
+    <!-- ===================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ---------------------------------------------------------------------
+        // 1. CURATED FEED (REAL TIKTOK EMBEDS + HIGH-FRAMERATE HD MP4 STREAMS)
+        // ---------------------------------------------------------------------
+        const DEFAULT_FEED = [
+            {
+                id: 'tt_mp4_1',
+                type: 'mp4',
+                src: 'https://assets.mixkit.co/videos/preview/mixkit-tree-with-yellow-flowers-1173-large.mp4',
+                author: '@tokyo.drift.fpv',
+                verified: true,
+                avatar: 'https://placehold.co/100x100/fe2c55/ffffff?text=TD',
+                caption: 'Stretching one single video across two phones side-by-side! Line up your screens 🔥✨ #DualScreen #TikTokSync #FPV',
+                sound: 'Original Sound - Tokyo Night Drift Stereo Mix',
+                likes: 1420000,
+                bookmarks: 94200,
+                shares: 21500,
+                comments: [
+                    { user: 'alex_vfx', text: 'Lined up two phones side by side, zero lag 🤯', likes: '4.2K' },
+                    { user: 'mia.tech', text: 'Try toggling Real TikTok Videos ON/OFF in the top right!', likes: '1.8K' }
+                ]
+            },
+            {
+                id: 'tt_real_1',
+                type: 'tiktok',
+                tiktokId: '7252269798455840027',
+                author: '@tiktok',
+                verified: true,
+                avatar: 'https://placehold.co/100x100/000000/25f4ee?text=TT',
+                caption: 'Real TikTok embed player stretched across your synced screens! 🎬📱 #TikTok #DualView #Synced',
+                sound: 'Official TikTok Trending Audio - Stereo',
+                likes: 892000,
+                bookmarks: 61300,
+                shares: 15400,
+                comments: [
+                    { user: 'neon_rider', text: 'Swipe up or double-tap right over the TikTok player!', likes: '912' }
+                ]
+            },
+            {
+                id: 'tt_mp4_2',
+                type: 'mp4',
+                src: 'https://assets.mixkit.co/videos/preview/mixkit-waves-in-the-water-1164-large.mp4',
+                author: '@ocean.cinema',
+                verified: true,
+                avatar: 'https://placehold.co/100x100/25f4ee/000000?text=OC',
+                caption: 'Panoramic ocean waves rolling smoothly across both devices 🌊🌅 #OceanTok #Panoramic #60FPS',
+                sound: 'Deep Horizon Ambient Waves - Ocean Cinema',
+                likes: 534000,
+                bookmarks: 48900,
+                shares: 9800,
+                comments: [
+                    { user: 'surf_daily', text: 'So clean when the bezel offset is calibrated to 0px', likes: '640' }
+                ]
+            },
+            {
+                id: 'tt_real_2',
+                type: 'tiktok',
+                tiktokId: '6718335390845095173',
+                author: '@zachking',
+                verified: true,
+                avatar: 'https://placehold.co/100x100/face15/000000?text=ZK',
+                caption: 'Illusion stretched across two phones! Watch the transition in the middle ✨🎩 #Magic #ZachKing #DualScreen',
+                sound: 'Original Sound - Zach King Magic',
+                likes: 3100000,
+                bookmarks: 215000,
+                shares: 84000,
+                comments: [
+                    { user: 'vfx_pro', text: 'Wait how did that cross the bezel?! 😂', likes: '12.4K' }
+                ]
+            },
+            {
+                id: 'tt_mp4_3',
+                type: 'mp4',
+                src: 'https://assets.mixkit.co/videos/preview/mixkit-stars-in-space-1610-large.mp4',
+                author: '@cosmos.hdr',
+                verified: true,
+                avatar: 'https://placehold.co/100x100/20d5ec/000000?text=CH',
+                caption: 'Deep space nebula spanning 200vw across both displays 🌌✨ #SpaceTok #OLED #DualScreen',
+                sound: 'Interstellar Drift - Cosmos HDR',
+                likes: 765000,
+                bookmarks: 82100,
+                shares: 19300,
+                comments: [
+                    { user: 'astro_kid', text: 'Pure OLED #000000 black looks incredible on two screens', likes: '2.1K' }
+                ]
+            }
+        ];
+
+        // ---------------------------------------------------------------------
+        // 2. GLOBAL APPLICATION STATE
+        // ---------------------------------------------------------------------
+        const clientId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+            ? crypto.randomUUID()
+            : 'client_' + Math.random().toString(36).slice(2, 10);
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const initialRoom = (urlParams.get('room') || Math.floor(1000 + Math.random() * 9000).toString()).replace(/\D/g, '').slice(0, 4) || '7841';
+        const initialRole = urlParams.get('role') || 'solo';
+        const initialBezel = Number(urlParams.get('bezel')) || 0;
+
+        let feed = JSON.parse(JSON.stringify(DEFAULT_FEED));
+        let state = {
+            roomCode: initialRoom,
+            role: initialRole,
+            bezelGap: initialBezel,
+            videoIndex: 0,
+            isPlaying: true,
+            isMuted: true,
+            realTikTokEnabled: true,
+            iframeInteractive: false,
+            activeTab: 'For You',
+            captionExpanded: false,
+            likedMap: {},
+            bookmarkedMap: {},
+            followedMap: {}
+        };
+
+        // ---------------------------------------------------------------------
+        // 3. MULTI-LAYER REAL-TIME SYNC ENGINE (FIRESTORE + BROADCAST + STORAGE)
+        // ---------------------------------------------------------------------
+        let bc = null;
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let unsubFirestore = null;
+        let measuredRttMs = 0;
+        let connectedPeersCount = 0;
+        let activePeersMap = new Map();
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'tiktok-multiscreen-sync';
+
+        async function initCloudFirestore() {
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                    currentUser = auth.currentUser;
+                    subscribeFirestoreRoom(state.roomCode);
+                }
+            } catch (e) {
+                // Gracefully stay on BroadcastChannel + localStorage
+            }
+        }
+
+        function subscribeFirestoreRoom(code) {
+            if (!db || !currentUser) return;
+            if (unsubFirestore) {
+                unsubFirestore();
+                unsubFirestore = null;
+            }
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'tt_multiscreen_rooms', 'room_' + code);
+            unsubFirestore = onSnapshot(roomRef, (snap) => {
+                if (snap.exists()) {
+                    const packet = snap.data();
+                    if (packet && packet.sender !== clientId) {
+                        handleIncomingSyncPacket(packet);
+                    }
+                }
+            }, () => {});
+        }
+
+        function initTripleSync(code) {
+            state.roomCode = code;
+            document.getElementById('room-input').value = code;
+            document.getElementById('pill-room-text').textContent = code;
+            activePeersMap.clear();
+            connectedPeersCount = 0;
+            updatePairedCounter();
+
+            if (bc) {
+                try { bc.close(); } catch (e) {}
+            }
+            if ('BroadcastChannel' in window) {
+                try {
+                    bc = new BroadcastChannel('tt_multiscreen_room_' + code);
+                    bc.onmessage = (ev) => handleIncomingSyncPacket(ev.data);
+                } catch (e) {
+                    bc = null;
+                }
+            }
+
+            if (db && currentUser) {
+                subscribeFirestoreRoom(code);
+            }
+
+            updateSyncBadge('ready', `Room ${code} Ready`);
+            document.getElementById('sync-telemetry-label').textContent =
+                `Multi-Device Sync Active • Room ${code}`;
+
+            broadcastSyncState('PING', { t0: performance.now() });
+        }
+
+        function registerPeerPresence(senderId) {
+            if (!senderId || senderId === clientId) return;
+            activePeersMap.set(senderId, Date.now());
+            const now = Date.now();
+            for (const [id, lastSeen] of activePeersMap.entries()) {
+                if (now - lastSeen > 6000) activePeersMap.delete(id);
+            }
+            const prevCount = connectedPeersCount;
+            connectedPeersCount = activePeersMap.size;
+            updatePairedCounter();
+            if (connectedPeersCount > 0) {
+                updateSyncBadge('connected', `Paired (${connectedPeersCount + 1} Screens)`);
+                if (prevCount === 0) {
+                    showToast('2nd Screen Paired & Synced!');
+                }
+            }
+        }
+
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'tt_multiscreen_storage_' + state.roomCode && e.newValue) {
+                try {
+                    const packet = JSON.parse(e.newValue);
+                    if (packet.sender !== clientId) {
+                        handleIncomingSyncPacket(packet);
+                    }
+                } catch (err) {}
+            }
+        });
+
+        function broadcastSyncState(eventType = 'STATE_UPDATE', extra = {}) {
+            const vidEl = document.getElementById('primary-video');
+
+            const packet = {
+                type: eventType,
+                sender: clientId,
+                roomCode: state.roomCode,
+                videoIndex: state.videoIndex,
+                isPlaying: state.isPlaying,
+                realTikTokEnabled: state.realTikTokEnabled,
+                currentTime: vidEl && !isNaN(vidEl.currentTime) ? vidEl.currentTime : 0,
+                sentAt: performance.now(),
+                activeTab: state.activeTab,
+                feedSnapshot: feed,
+                extra
+            };
+
+            if (bc) {
+                try { bc.postMessage(packet); } catch (e) {}
+            }
+
+            try {
+                localStorage.setItem('tt_multiscreen_storage_' + state.roomCode, JSON.stringify(packet));
+            } catch (e) {}
+
+            if (db && currentUser && eventType !== 'HEARTBEAT' && eventType !== 'PING' && eventType !== 'PONG') {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'tt_multiscreen_rooms', 'room_' + state.roomCode);
+                setDoc(roomRef, packet, { merge: true }).catch(() => {});
+            }
+        }
+
+        function handleIncomingSyncPacket(packet) {
+            if (!packet || packet.sender === clientId) return;
+
+            registerPeerPresence(packet.sender);
+
+            if (packet.type === 'PING' && packet.extra) {
+                broadcastSyncState('PONG', { t0: packet.extra.t0, t1: performance.now() });
+                return;
+            }
+            if (packet.type === 'PONG' && packet.extra) {
+                const t2 = performance.now();
+                measuredRttMs = Math.max(0, t2 - packet.extra.t0);
+                document.getElementById('sync-telemetry-label').textContent =
+                    `Sync Locked • Latency: ${Math.max(1, Math.round(measuredRttMs / 2))}ms`;
+                return;
+            }
+
+            if (Array.isArray(packet.feedSnapshot) && packet.feedSnapshot.length > 0) {
+                const prevCommentCount = feed[state.videoIndex]?.comments?.length || 0;
+                feed = packet.feedSnapshot;
+                const newComments = feed[state.videoIndex]?.comments || [];
+                if (newComments.length > prevCommentCount) {
+                    const latest = newComments[newComments.length - 1];
+                    spawnLiveTickerComment(latest.user, latest.text);
+                }
+            }
+
+            // Sync Real TikTok Embeds Toggle
+            if (typeof packet.realTikTokEnabled === 'boolean' && packet.realTikTokEnabled !== state.realTikTokEnabled) {
+                state.realTikTokEnabled = packet.realTikTokEnabled;
+                updateRealTikTokToggleUI();
+                if (!state.realTikTokEnabled && feed[state.videoIndex]?.type === 'tiktok') {
+                    state.videoIndex = findNextEligibleIndex(state.videoIndex, 1);
+                }
+                loadActiveVideo(true);
+            }
+
+            if (typeof packet.videoIndex === 'number' && packet.videoIndex !== state.videoIndex) {
+                state.videoIndex = (packet.videoIndex + feed.length) % feed.length;
+                loadActiveVideo(true);
+            }
+
+            if (packet.activeTab && packet.activeTab !== state.activeTab) {
+                state.activeTab = packet.activeTab;
+                renderTopTabsUI();
+            }
+
+            if (typeof packet.isPlaying === 'boolean' && packet.isPlaying !== state.isPlaying) {
+                state.isPlaying = packet.isPlaying;
+                applyPlayPauseState();
+            }
+
+            const vidEl = document.getElementById('primary-video');
+            if (vidEl && !vidEl.classList.contains('hidden') && typeof packet.currentTime === 'number') {
+                const transitDelaySec = (measuredRttMs / 2) / 1000;
+                const targetTime = packet.currentTime + (state.isPlaying ? transitDelaySec : 0);
+                const drift = Math.abs(vidEl.currentTime - targetTime);
+                if (drift > 0.12 && isFinite(targetTime)) {
+                    vidEl.currentTime = targetTime;
+                }
+            }
+
+            if (packet.type === 'HEART_BURST' && packet.extra) {
+                spawnHeartAtNormalized(packet.extra.nx, packet.extra.ny);
+            }
+
+            renderMetadataUI();
+        }
+
+        setInterval(() => {
+            if (bc) {
+                broadcastSyncState('HEARTBEAT');
+            }
+        }, 250);
+
+        function updateSyncBadge(status, label) {
+            const dot = document.getElementById('peer-dot');
+            const modalBadge = document.getElementById('modal-conn-status');
+            modalBadge.textContent = label;
+
+            if (status === 'connected') {
+                dot.className = 'w-2 h-2 rounded-full bg-[#25F4EE] shadow-[0_0_8px_#25F4EE]';
+                modalBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#25F4EE]/20 text-[#25F4EE]';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                modalBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300';
+            }
+        }
+
+        function updatePairedCounter() {
+            const badge = document.getElementById('paired-count-badge');
+            if (connectedPeersCount > 0) {
+                badge.textContent = connectedPeersCount + 1;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 4. REAL TIKTOK VIDEOS ON/OFF TOGGLE & FEED FILTERING
+        // ---------------------------------------------------------------------
+        function findNextEligibleIndex(startIndex, delta) {
+            const len = feed.length;
+            if (state.realTikTokEnabled) {
+                return (startIndex + delta + len) % len;
+            }
+            for (let step = 1; step <= len; step++) {
+                const candidate = (startIndex + delta * step + len * 10) % len;
+                if (feed[candidate].type !== 'tiktok') {
+                    return candidate;
+                }
+            }
+            return 0;
+        }
+
+        function updateRealTikTokToggleUI() {
+            const topLabel = document.getElementById('top-real-tt-label');
+            const topBtn = document.getElementById('top-real-tt-btn');
+            const modalSwitch = document.getElementById('modal-real-tt-switch');
+            const modalKnob = document.getElementById('modal-real-tt-knob');
+
+            if (state.realTikTokEnabled) {
+                topLabel.textContent = 'ON';
+                topLabel.className = 'text-[#25F4EE]';
+                topBtn.classList.add('border-[#25F4EE]/40');
+                modalSwitch.setAttribute('aria-checked', 'true');
+                modalSwitch.classList.remove('bg-white/20');
+                modalSwitch.classList.add('bg-[#FE2C55]');
+                modalKnob.classList.remove('translate-x-0');
+                modalKnob.classList.add('translate-x-5');
+            } else {
+                topLabel.textContent = 'OFF';
+                topLabel.className = 'text-white/50';
+                topBtn.classList.remove('border-[#25F4EE]/40');
+                modalSwitch.setAttribute('aria-checked', 'false');
+                modalSwitch.classList.remove('bg-[#FE2C55]');
+                modalSwitch.classList.add('bg-white/20');
+                modalKnob.classList.remove('translate-x-5');
+                modalKnob.classList.add('translate-x-0');
+            }
+        }
+
+        function toggleRealTikTokMode() {
+            state.realTikTokEnabled = !state.realTikTokEnabled;
+            updateRealTikTokToggleUI();
+
+            if (!state.realTikTokEnabled) {
+                // Immediately switch off TikTok embed to a direct MP4 stream
+                if (feed[state.videoIndex]?.type === 'tiktok') {
+                    state.videoIndex = findNextEligibleIndex(state.videoIndex, 1);
+                }
+                loadActiveVideo(false);
+                showToast('Real TikTok Embeds OFF — Pure HD MP4 Mode');
+            } else {
+                // Jump to the first available real TikTok embed so the user sees it right away
+                const firstTtIdx = feed.findIndex(item => item.type === 'tiktok');
+                if (firstTtIdx !== -1) {
+                    state.videoIndex = firstTtIdx;
+                }
+                loadActiveVideo(false);
+                showToast('Real TikTok Embeds ON');
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 5. HORIZONTAL (LEFT/RIGHT) & VERTICAL (TOP/BOTTOM) SCREEN STRETCHING
+        // ---------------------------------------------------------------------
+        const masterStage = document.getElementById('master-stage');
+
+        function setScreenRole(role) {
+            state.role = role;
+            masterStage.className = `role-${role}`;
+
+            const roleLabels = {
+                'solo': 'Solo',
+                'left': 'Left',
+                'right': 'Right',
+                'top': 'Top',
+                'bottom': 'Bottom',
+                'preview-h': '2-Screen H',
+                'preview-v': '2-Screen V'
+            };
+            document.getElementById('pill-role-text').textContent = roleLabels[role] || role;
+
+            const oppositeMap = {
+                'left': 'Right Screen',
+                'right': 'Left Screen',
+                'top': 'Bottom Screen',
+                'bottom': 'Top Screen',
+                'solo': 'Right Screen',
+                'preview-h': 'Right Screen',
+                'preview-v': 'Bottom Screen'
+            };
+            document.getElementById('quick-pair-btn-label').textContent =
+                `Copy Quick Pair Link (${oppositeMap[role] || '2nd Screen'})`;
+
+            document.getElementById('preview-seam-h').classList.toggle('hidden', role !== 'preview-h');
+            document.getElementById('preview-seam-v').classList.toggle('hidden', role !== 'preview-v');
+
+            document.querySelectorAll('.role-card').forEach(el => {
+                el.classList.remove('border-2', 'border-[#25F4EE]', 'bg-[#25F4EE]/15');
+                el.classList.add('border', 'border-white/10', 'bg-[#121212]');
+            });
+            const activeBtn = document.getElementById(`btn-role-${role}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('border', 'border-white/10', 'bg-[#121212]');
+                activeBtn.classList.add('border-2', 'border-[#25F4EE]', 'bg-[#25F4EE]/15');
+            }
+
+            resizeFallbackCanvas();
+        }
+
+        const bezelRange = document.getElementById('bezel-range');
+        bezelRange.value = state.bezelGap;
+        document.getElementById('bezel-readout').textContent = `${state.bezelGap} px`;
+        document.documentElement.style.setProperty('--bezel-gap', `${state.bezelGap}px`);
+
+        bezelRange.addEventListener('input', (e) => {
+            state.bezelGap = Number(e.target.value);
+            document.getElementById('bezel-readout').textContent = `${state.bezelGap} px`;
+            document.documentElement.style.setProperty('--bezel-gap', `${state.bezelGap}px`);
+        });
+
+        function resetBezel() {
+            state.bezelGap = 0;
+            bezelRange.value = 0;
+            document.getElementById('bezel-readout').textContent = '0 px';
+            document.documentElement.style.setProperty('--bezel-gap', '0px');
+        }
+
+        function copyQuickPairLink() {
+            const oppositeRoleMap = {
+                'left': 'right',
+                'right': 'left',
+                'top': 'bottom',
+                'bottom': 'top',
+                'solo': 'right',
+                'preview-h': 'right',
+                'preview-v': 'bottom'
+            };
+            const targetRole = oppositeRoleMap[state.role] || 'right';
+            const url = `${window.location.origin}${window.location.pathname}?room=${state.roomCode}&role=${targetRole}&bezel=${state.bezelGap}`;
+
+            const temp = document.createElement('input');
+            temp.value = url;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+
+            showToast(`Copied invite link for ${targetRole.toUpperCase()} screen!`);
+        }
+
+        // ---------------------------------------------------------------------
+        // 6. FIXED REAL TIKTOK PLAYER + MP4 ENGINE + GESTURE SHIELD
+        // ---------------------------------------------------------------------
+        const primaryVideo = document.getElementById('primary-video');
+        const tiktokEmbedWrapper = document.getElementById('tiktok-embed-wrapper');
+        const tiktokIframe = document.getElementById('tiktok-iframe');
+        const iframeGestureShield = document.getElementById('iframe-gesture-shield');
+        const iframeInteractBtn = document.getElementById('iframe-interact-btn');
+        const fallbackCanvas = document.getElementById('fallback-canvas');
+        const fCtx = fallbackCanvas.getContext('2d');
+        let useCanvasFallback = false;
+        let tiktokLoadTimer = null;
+
+        function buildTikTokPlayerUrl(tiktokId, isMuted) {
+            const muteFlag = isMuted ? 1 : 0;
+            return `https://www.tiktok.com/player/v1/${tiktokId}?autoplay=1&loop=1&controls=0&rel=0&progress_bar=0&music_info=0&description=0&mute=${muteFlag}`;
+        }
+
+        function loadActiveVideo(fromRemote = false) {
+            if (!state.realTikTokEnabled && feed[state.videoIndex]?.type === 'tiktok') {
+                state.videoIndex = findNextEligibleIndex(state.videoIndex, 1);
+            }
+
+            const item = feed[state.videoIndex];
+            useCanvasFallback = false;
+            fallbackCanvas.classList.add('hidden');
+            clearTimeout(tiktokLoadTimer);
+
+            // Reset iframe pointer mode to gesture-shielded by default
+            state.iframeInteractive = false;
+            updateIframePointerUI();
+
+            if (item.type === 'tiktok' && item.tiktokId && state.realTikTokEnabled) {
+                primaryVideo.pause();
+                primaryVideo.classList.add('hidden');
+                tiktokEmbedWrapper.classList.remove('hidden');
+                iframeInteractBtn.classList.remove('hidden');
+
+                tiktokIframe.src = buildTikTokPlayerUrl(item.tiktokId, state.isMuted);
+
+                // Listen for TikTok player ready message or fallback if blocked
+                tiktokLoadTimer = setTimeout(() => {
+                    postTikTokCommand(state.isPlaying ? 'play' : 'pause');
+                    postTikTokCommand(state.isMuted ? 'mute' : 'unMute');
+                }, 900);
+            } else {
+                tiktokEmbedWrapper.classList.add('hidden');
+                iframeInteractBtn.classList.add('hidden');
+                tiktokIframe.src = 'about:blank';
+                primaryVideo.classList.remove('hidden');
+                primaryVideo.src = item.src;
+                primaryVideo.muted = state.isMuted;
+                primaryVideo.currentTime = 0;
+
+                if (state.isPlaying) {
+                    primaryVideo.play().catch(() => {
+                        activateCanvasFallback();
+                    });
+                }
+            }
+
+            renderMetadataUI();
+            if (!fromRemote) {
+                broadcastSyncState('VIDEO_CHANGE');
+            }
+        }
+
+        // Toggle whether taps pass directly into the TikTok iframe (e.g., to unmute inside TikTok) or hit our swipe shield
+        function toggleIframePointerMode(e) {
+            if (e) e.stopPropagation();
+            state.iframeInteractive = !state.iframeInteractive;
+            updateIframePointerUI();
+            showToast(state.iframeInteractive ? 'Direct TikTok Player Controls Active' : 'Swipe & Double-Tap Shield Active');
+        }
+
+        function updateIframePointerUI() {
+            const label = document.getElementById('iframe-interact-label');
+            if (state.iframeInteractive) {
+                tiktokIframe.classList.remove('pointer-events-none');
+                iframeGestureShield.classList.add('hidden');
+                label.textContent = 'Lock Swipe';
+            } else {
+                tiktokIframe.classList.add('pointer-events-none');
+                iframeGestureShield.classList.remove('hidden');
+                label.textContent = 'Tap Player';
+            }
+        }
+
+        // Listen for TikTok postMessage player telemetry (duration/currentTime)
+        window.addEventListener('message', (event) => {
+            if (!event.data || typeof event.data !== 'object') return;
+            if (event.data['x-tiktok-player']) {
+                const payload = event.data;
+                if (payload.type === 'onStateChange' && payload.value === 0) {
+                    // Loop seamlessly if ended
+                    postTikTokCommand('play');
+                }
+                if (payload.type === 'onCurrentTime' && payload.value && payload.value.duration > 0) {
+                    const pct = (payload.value.currentTime / payload.value.duration) * 100;
+                    document.getElementById('scrubber-fill').style.width = `${Math.min(100, Math.max(0, pct))}%`;
+                }
+            }
+        });
+
+        primaryVideo.addEventListener('error', () => {
+            activateCanvasFallback();
+        });
+
+        function activateCanvasFallback() {
+            useCanvasFallback = true;
+            primaryVideo.classList.add('hidden');
+            fallbackCanvas.classList.remove('hidden');
+            resizeFallbackCanvas();
+        }
+
+        function applyPlayPauseState() {
+            const item = feed[state.videoIndex];
+            const pauseIcon = document.getElementById('pause-indicator');
+            const vinyl = document.getElementById('spinning-vinyl');
+
+            if (state.isPlaying) {
+                pauseIcon.classList.add('hidden');
+                vinyl.classList.remove('paused-anim');
+                if (item.type === 'tiktok' && state.realTikTokEnabled) {
+                    postTikTokCommand('play');
+                } else if (!useCanvasFallback) {
+                    primaryVideo.play().catch(() => {});
+                }
+            } else {
+                pauseIcon.classList.remove('hidden');
+                vinyl.classList.add('paused-anim');
+                if (item.type === 'tiktok' && state.realTikTokEnabled) {
+                    postTikTokCommand('pause');
+                } else if (!useCanvasFallback) {
+                    primaryVideo.pause();
+                }
+            }
+        }
+
+        function postTikTokCommand(method, value = undefined) {
+            if (!tiktokIframe || tiktokEmbedWrapper.classList.contains('hidden')) return;
+            try {
+                const msg = { 'x-tiktok-player': true, type: method };
+                if (value !== undefined) msg.value = value;
+                tiktokIframe.contentWindow.postMessage(msg, '*');
+            } catch (e) {}
+        }
+
+        // Toggle Audio & Procedural Tone.js Ambient Soundscape
+        let toneStarted = false;
+
+        async function toggleMute() {
+            state.isMuted = !state.isMuted;
+            const icon = document.getElementById('mute-icon');
+            const item = feed[state.videoIndex];
+
+            if (!state.isMuted) {
+                icon.className = 'fa-solid fa-volume-high text-xs text-[#25F4EE]';
+                primaryVideo.muted = false;
+
+                if (item.type === 'tiktok' && state.realTikTokEnabled && item.tiktokId) {
+                    postTikTokCommand('unMute');
+                    // Reload player with mute=0 to guarantee browser audio unlock
+                    tiktokIframe.src = buildTikTokPlayerUrl(item.tiktokId, false);
+                }
+
+                if (useCanvasFallback && typeof Tone !== 'undefined') {
+                    await Tone.start();
+                    if (!toneStarted) {
+                        const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                        synth.volume.value = -18;
+                        const chords = [['C4', 'G4', 'B4'], ['A3', 'E4', 'G4'], ['F3', 'C4', 'E4'], ['G3', 'D4', 'F4']];
+                        let idx = 0;
+                        new Tone.Loop((time) => {
+                            if (!state.isMuted && state.isPlaying && useCanvasFallback) {
+                                synth.triggerAttackRelease(chords[idx % chords.length], '2n', time);
+                                idx++;
+                            }
+                        }, '1m').start(0);
+                        Tone.Transport.start();
+                        toneStarted = true;
+                    }
+                }
+                showToast('Sound On');
+            } else {
+                icon.className = 'fa-solid fa-volume-xmark text-xs text-[#FE2C55]';
+                primaryVideo.muted = true;
+                if (item.type === 'tiktok' && state.realTikTokEnabled) {
+                    postTikTokCommand('mute');
+                }
+                showToast('Muted');
+            }
+        }
+
+        primaryVideo.addEventListener('timeupdate', () => {
+            if (primaryVideo.duration > 0) {
+                const pct = (primaryVideo.currentTime / primaryVideo.duration) * 100;
+                document.getElementById('scrubber-fill').style.width = `${pct}%`;
+            }
+        });
+
+        document.getElementById('scrubber-track').addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!primaryVideo.duration) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            primaryVideo.currentTime = ratio * primaryVideo.duration;
+            broadcastSyncState('SEEK');
+        });
+
+        // ---------------------------------------------------------------------
+        // 7. HIGH-FPS PROCEDURAL FALLBACK CANVAS
+        // ---------------------------------------------------------------------
+        let animClock = 0;
+        let lastTs = performance.now();
+
+        function resizeFallbackCanvas() {
+            const rect = masterStage.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            fallbackCanvas.width = rect.width * dpr;
+            fallbackCanvas.height = rect.height * dpr;
+            fCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function renderCanvasLoop(now) {
+            const dt = (now - lastTs) / 1000;
+            lastTs = now;
+
+            if (useCanvasFallback) {
+                if (state.isPlaying) {
+                    animClock += dt;
+                    const pct = ((animClock % 15) / 15) * 100;
+                    document.getElementById('scrubber-fill').style.width = `${pct}%`;
+                }
+
+                const rect = masterStage.getBoundingClientRect();
+                const W = rect.width;
+                const H = rect.height;
+
+                const grad = fCtx.createLinearGradient(0, 0, W, H);
+                grad.addColorStop(0, '#000000');
+                grad.addColorStop(0.5, '#161823');
+                grad.addColorStop(1, '#04121a');
+                fCtx.fillStyle = grad;
+                fCtx.fillRect(0, 0, W, H);
+
+                for (let r = 0; r < 4; r++) {
+                    fCtx.beginPath();
+                    for (let x = 0; x <= W; x += 18) {
+                        const y = H * 0.48 +
+                                  Math.sin(x * 0.005 + animClock * 2.2 + r) * (H * 0.14) +
+                                  Math.cos(x * 0.01 - animClock * 1.5) * 28;
+                        if (x === 0) fCtx.moveTo(x, y);
+                        else fCtx.lineTo(x, y);
+                    }
+                    fCtx.strokeStyle = r % 2 === 0 ? 'rgba(37, 244, 238, 0.6)' : 'rgba(254, 44, 85, 0.6)';
+                    fCtx.lineWidth = 10 - r * 2;
+                    fCtx.stroke();
+                }
+            }
+
+            requestAnimationFrame(renderCanvasLoop);
+        }
+
+        // ---------------------------------------------------------------------
+        // 8. TIKTOK UI RENDERING, LIKES, COMMENTS & CUSTOM URL PARSER
+        // ---------------------------------------------------------------------
+        function formatStat(num) {
+            if (num >= 1000000) return (num / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+            return String(num);
+        }
+
+        function renderMetadataUI() {
+            const item = feed[state.videoIndex];
+            document.getElementById('meta-author').textContent = item.author;
+            document.getElementById('creator-avatar-img').src = item.avatar;
+            document.getElementById('vinyl-cover-img').src = item.avatar;
+
+            const verifiedEl = document.getElementById('meta-verified-badge');
+            verifiedEl.classList.toggle('hidden', item.verified === false);
+
+            const modeBadge = document.getElementById('meta-mode-badge');
+            if (item.type === 'tiktok') {
+                modeBadge.textContent = 'TikTok';
+                modeBadge.className = 'ml-1 text-[10px] font-bold px-2 py-0.5 rounded bg-[#25F4EE]/20 text-[#25F4EE] backdrop-blur-md';
+            } else {
+                modeBadge.textContent = 'HD 60FPS';
+                modeBadge.className = 'ml-1 text-[10px] font-bold px-2 py-0.5 rounded bg-white/15 text-white/95 backdrop-blur-md';
+            }
+
+            const formattedCaption = escapeHtml(item.caption).replace(
+                /(#[a-zA-Z0-9_]+)/g,
+                '<span class="font-bold text-white">$1</span>'
+            );
+            const capEl = document.getElementById('meta-caption');
+            capEl.innerHTML = formattedCaption;
+
+            const moreBtn = document.getElementById('caption-more-btn');
+            if (item.caption.length > 78) {
+                moreBtn.classList.remove('hidden');
+                capEl.classList.toggle('line-clamp-2', !state.captionExpanded);
+                moreBtn.textContent = state.captionExpanded ? 'less' : 'more';
+            } else {
+                moreBtn.classList.add('hidden');
+            }
+
+            document.getElementById('meta-sound-1').textContent = item.sound;
+            document.getElementById('meta-sound-2').textContent = item.sound;
+
+            document.getElementById('action-like-count').textContent = formatStat(item.likes);
+            document.getElementById('action-comment-count').textContent = formatStat(item.comments.length);
+            document.getElementById('drawer-comment-total').textContent = formatStat(item.comments.length);
+            document.getElementById('action-bookmark-count').textContent = formatStat(item.bookmarks);
+            document.getElementById('action-share-count').textContent = formatStat(item.shares);
+
+            const heartIcon = document.getElementById('action-heart-icon');
+            heartIcon.style.color = state.likedMap[item.id] ? '#FE2C55' : '#FFFFFF';
+
+            const bmIcon = document.getElementById('action-bookmark-icon');
+            bmIcon.style.color = state.bookmarkedMap[item.id] ? '#FACE15' : '#FFFFFF';
+
+            const followBadge = document.getElementById('avatar-follow-badge');
+            const followIcon = document.getElementById('avatar-follow-icon');
+            if (state.followedMap[item.author]) {
+                followBadge.className = 'absolute -bottom-2 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-white text-black flex items-center justify-center text-[10px] font-black shadow-md transition';
+                followIcon.className = 'fa-solid fa-check';
+            } else {
+                followBadge.className = 'absolute -bottom-2 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-[#FE2C55] text-white flex items-center justify-center text-[11px] font-black shadow-md transition';
+                followIcon.className = 'fa-solid fa-plus';
+            }
+
+            renderCommentsDrawerList();
+        }
+
+        function renderTopTabsUI() {
+            const tabs = [
+                { id: 'tab-explore', name: 'Explore' },
+                { id: 'tab-following', name: 'Following' },
+                { id: 'tab-foryou', name: 'For You' }
+            ];
+            tabs.forEach(t => {
+                const el = document.getElementById(t.id);
+                if (!el) return;
+                const existingLine = el.querySelector('#tab-underline');
+                if (existingLine) existingLine.remove();
+
+                if (state.activeTab === t.name) {
+                    el.classList.remove('text-white/65');
+                    el.classList.add('text-white');
+                    const line = document.createElement('span');
+                    line.id = 'tab-underline';
+                    line.className = 'absolute bottom-0 left-1/2 -translate-x-1/2 w-7 h-[3px] bg-white rounded-full shadow';
+                    el.appendChild(line);
+                } else {
+                    el.classList.remove('text-white');
+                    el.classList.add('text-white/65');
+                }
+            });
+        }
+
+        function switchFeedTab(tabName) {
+            state.activeTab = tabName;
+            renderTopTabsUI();
+            navigateVideo(1);
+            showToast(`${tabName} Feed`);
+        }
+
+        function switchBottomTab(tabName) {
+            if (tabName === 'Home') {
+                closeModal('sync-modal');
+                closeModal('add-video-modal');
+                closeCommentsDrawer();
+            }
+        }
+
+        function toggleCaptionExpand() {
+            state.captionExpanded = !state.captionExpanded;
+            renderMetadataUI();
+        }
+
+        function handleLikeButton() {
+            const item = feed[state.videoIndex];
+            const alreadyLiked = !!state.likedMap[item.id];
+            state.likedMap[item.id] = !alreadyLiked;
+            item.likes += state.likedMap[item.id] ? 1 : -1;
+
+            const icon = document.getElementById('action-heart-icon');
+            icon.classList.remove('animate-like-bounce');
+            void icon.offsetWidth;
+            icon.classList.add('animate-like-bounce');
+
+            spawnHeartAtNormalized(0.5, 0.5);
+            renderMetadataUI();
+            broadcastSyncState('HEART_BURST', { nx: 0.5, ny: 0.5 });
+        }
+
+        function triggerDoubleTapHeart(clientX, clientY) {
+            const item = feed[state.videoIndex];
+            if (!state.likedMap[item.id]) {
+                state.likedMap[item.id] = true;
+                item.likes += 1;
+            }
+
+            const stageRect = masterStage.getBoundingClientRect();
+            const nx = Math.max(0.05, Math.min(0.95, (clientX - stageRect.left) / stageRect.width));
+            const ny = Math.max(0.1, Math.min(0.9, (clientY - stageRect.top) / stageRect.height));
+
+            spawnHeartAtNormalized(nx, ny);
+            renderMetadataUI();
+            broadcastSyncState('HEART_BURST', { nx, ny });
+        }
+
+        function spawnHeartAtNormalized(nx, ny) {
+            const stageRect = masterStage.getBoundingClientRect();
+            const heart = document.createElement('div');
+            heart.className = 'double-tap-heart text-7xl';
+            heart.style.left = `${nx * stageRect.width}px`;
+            heart.style.top = `${ny * stageRect.height}px`;
+            heart.innerHTML = `<i class="fa-solid fa-heart text-[#FE2C55]"></i>`;
+            masterStage.appendChild(heart);
+            setTimeout(() => heart.remove(), 900);
+        }
+
+        function toggleBookmark() {
+            const item = feed[state.videoIndex];
+            state.bookmarkedMap[item.id] = !state.bookmarkedMap[item.id];
+            item.bookmarks += state.bookmarkedMap[item.id] ? 1 : -1;
+            renderMetadataUI();
+            showToast(state.bookmarkedMap[item.id] ? 'Added to Favorites' : 'Removed from Favorites');
+        }
+
+        function toggleFollow() {
+            const item = feed[state.videoIndex];
+            state.followedMap[item.author] = !state.followedMap[item.author];
+            renderMetadataUI();
+            showToast(state.followedMap[item.author] ? `Following ${item.author}` : `Unfollowed ${item.author}`);
+        }
+
+        function openCommentsDrawer() {
+            document.getElementById('inbox-unread-dot')?.classList.add('hidden');
+            renderCommentsDrawerList();
+            document.getElementById('comments-drawer').classList.remove('translate-y-full');
+        }
+
+        function closeCommentsDrawer() {
+            document.getElementById('comments-drawer').classList.add('translate-y-full');
+        }
+
+        function renderCommentsDrawerList() {
+            const list = document.getElementById('drawer-comments-list');
+            const item = feed[state.videoIndex];
+            list.innerHTML = item.comments.map(c => `
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex items-start gap-2.5">
+                        <div class="w-8 h-8 rounded-full bg-[#161823] border border-white/15 flex items-center justify-center text-[11px] font-bold text-[#25F4EE] shrink-0">
+                            ${escapeHtml(c.user.slice(0, 2).toUpperCase())}
+                        </div>
+                        <div>
+                            <p class="text-[11px] font-semibold text-white/55">@${escapeHtml(c.user)}</p>
+                            <p class="text-[13px] text-white mt-0.5 leading-snug">${escapeHtml(c.text)}</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-col items-center text-white/45 text-[10px]">
+                        <i class="fa-regular fa-heart"></i>
+                        <span>${c.likes || '1'}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function spawnLiveTickerComment(user, text) {
+            const container = document.getElementById('floating-comments-feed');
+            const pill = document.createElement('div');
+            pill.className = 'bg-[#161823]/80 backdrop-blur-md border border-white/15 px-3 py-1 rounded-full text-[11px] text-white shadow-lg transition-opacity duration-500';
+            pill.innerHTML = `<span class="font-bold text-[#25F4EE]">@${escapeHtml(user)}:</span> ${escapeHtml(text)}`;
+            container.appendChild(pill);
+            setTimeout(() => { pill.style.opacity = '0'; }, 3800);
+            setTimeout(() => pill.remove(), 4300);
+        }
+
+        document.getElementById('drawer-comment-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const input = document.getElementById('drawer-comment-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const item = feed[state.videoIndex];
+            const senderHandle = `screen_${state.role}`;
+            item.comments.push({ user: senderHandle, text, likes: '1' });
+            input.value = '';
+
+            renderMetadataUI();
+            spawnLiveTickerComment(senderHandle, text);
+            broadcastSyncState('NEW_COMMENT');
+        });
+
+        function submitCustomVideo() {
+            const rawUrl = document.getElementById('custom-video-input').value.trim();
+            const customCap = document.getElementById('custom-caption-input').value.trim();
+            if (!rawUrl) {
+                showToast('Paste a TikTok URL, Video ID, or .mp4 link');
+                return;
+            }
+
+            const ttMatch = rawUrl.match(/\/video\/(\d{15,22})/) || rawUrl.match(/^(\d{15,22})$/);
+            if (ttMatch) {
+                const videoId = ttMatch[1];
+                const authorMatch = rawUrl.match(/@([a-zA-Z0-9_.]+)/);
+                const authorHandle = authorMatch ? `@${authorMatch[1]}` : '@tiktok.creator';
+                quickLoadTikTokId(videoId, authorHandle, customCap || `Synced TikTok Video #${videoId.slice(-4)} #DualScreen #TikTokSync`);
+                return;
+            }
+
+            feed.unshift({
+                id: 'custom_mp4_' + Date.now(),
+                type: 'mp4',
+                src: rawUrl,
+                author: '@custom.stream',
+                verified: true,
+                avatar: 'https://placehold.co/100x100/25F4EE/000000?text=HD',
+                caption: customCap || 'Custom wide video stretched across both synced screens! 🔥 #DualScreen #CustomStream',
+                sound: 'Original Sound - Custom Synced Stream',
+                likes: 12400,
+                bookmarks: 1850,
+                shares: 420,
+                comments: [{ user: 'host', text: 'Loaded custom stream across both screens!' }]
+            });
+
+            state.videoIndex = 0;
+            state.isPlaying = true;
+            document.getElementById('custom-video-input').value = '';
+            document.getElementById('custom-caption-input').value = '';
+            closeModal('add-video-modal');
+            loadActiveVideo(false);
+            showToast('Custom video stretched across both screens!');
+        }
+
+        function quickLoadTikTokId(tiktokId, author, caption) {
+            if (!state.realTikTokEnabled) {
+                state.realTikTokEnabled = true;
+                updateRealTikTokToggleUI();
+            }
+
+            feed.unshift({
+                id: 'tt_embed_' + tiktokId + '_' + Date.now(),
+                type: 'tiktok',
+                tiktokId,
+                author,
+                verified: true,
+                avatar: 'https://placehold.co/100x100/000000/25f4ee?text=TT',
+                caption,
+                sound: `Original Sound - ${author}`,
+                likes: 485000,
+                bookmarks: 39200,
+                shares: 11400,
+                comments: [{ user: 'sync_bot', text: 'TikTok Embed Player synchronized across paired devices!' }]
+            });
+
+            state.videoIndex = 0;
+            state.isPlaying = true;
+            closeModal('add-video-modal');
+            loadActiveVideo(false);
+            showToast('TikTok video synced across screens!');
+        }
+
+        // ---------------------------------------------------------------------
+        // 9. SWIPE, DOUBLE-TAP, MOUSE WHEEL & KEYBOARD GESTURES
+        // ---------------------------------------------------------------------
+        function navigateVideo(delta) {
+            state.videoIndex = findNextEligibleIndex(state.videoIndex, delta);
+            state.isPlaying = true;
+            state.captionExpanded = false;
+            applyPlayPauseState();
+            loadActiveVideo(false);
+        }
+
+        let startY = 0;
+        let lastTapMs = 0;
+        const viewportClip = document.getElementById('viewport-clip');
+
+        viewportClip.addEventListener('touchstart', (e) => {
+            if (e.target.closest('button') || e.target.closest('input') || e.target.closest('#scrubber-track')) return;
+            startY = e.touches[0].clientY;
+        }, { passive: true });
+
+        viewportClip.addEventListener('touchend', (e) => {
+            if (e.target.closest('button') || e.target.closest('input') || e.target.closest('#scrubber-track')) return;
+            const endY = e.changedTouches[0].clientY;
+            const dy = startY - endY;
+
+            if (Math.abs(dy) > 50) {
+                navigateVideo(dy > 0 ? 1 : -1);
+            } else {
+                const now = Date.now();
+                const touch = e.changedTouches[0];
+                if (now - lastTapMs < 280) {
+                    triggerDoubleTapHeart(touch.clientX, touch.clientY);
+                } else {
+                    state.isPlaying = !state.isPlaying;
+                    applyPlayPauseState();
+                    broadcastSyncState('PLAY_PAUSE');
+                }
+                lastTapMs = now;
+            }
+        });
+
+        viewportClip.addEventListener('click', (e) => {
+            if (e.target.closest('button') || e.target.closest('input') || e.target.closest('#scrubber-track') || 'ontouchstart' in window) return;
+            const now = Date.now();
+            if (now - lastTapMs < 280) {
+                triggerDoubleTapHeart(e.clientX, e.clientY);
+            } else {
+                state.isPlaying = !state.isPlaying;
+                applyPlayPauseState();
+                broadcastSyncState('PLAY_PAUSE');
+            }
+            lastTapMs = now;
+        });
+
+        let wheelLock = false;
+        viewportClip.addEventListener('wheel', (e) => {
+            if (wheelLock) return;
+            if (Math.abs(e.deltaY) > 28) {
+                wheelLock = true;
+                navigateVideo(e.deltaY > 0 ? 1 : -1);
+                setTimeout(() => { wheelLock = false; }, 520);
+            }
+        }, { passive: true });
+
+        window.addEventListener('keydown', (e) => {
+            if (document.activeElement.tagName === 'INPUT') return;
+            if (e.key === 'ArrowDown') navigateVideo(1);
+            if (e.key === 'ArrowUp') navigateVideo(-1);
+            if (e.key === ' ') {
+                e.preventDefault();
+                state.isPlaying = !state.isPlaying;
+                applyPlayPauseState();
+                broadcastSyncState('PLAY_PAUSE');
+            }
+            if (e.key === 'm' || e.key === 'M') toggleMute();
+        });
+
+        // ---------------------------------------------------------------------
+        // 10. MODAL & ROOM HELPERS
+        // ---------------------------------------------------------------------
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+        }
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function joinEnteredRoom() {
+            const val = document.getElementById('room-input').value.replace(/\D/g, '').slice(0, 4);
+            if (val.length !== 4) {
+                showToast('Enter a 4-digit Room Code');
+                return;
+            }
+            initTripleSync(val);
+            showToast(`Joined Room ${val}`);
+        }
+
+        function generateNewRoom() {
+            const code = Math.floor(1000 + Math.random() * 9000).toString();
+            initTripleSync(code);
+            showToast(`New Room Code: ${code}`);
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const pill = document.getElementById('toast-pill');
+            pill.textContent = msg;
+            pill.classList.remove('opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => pill.classList.add('opacity-0'), 2200);
+        }
+
+        // ---------------------------------------------------------------------
+        // 11. EXPOSE HANDLERS TO WINDOW & INITIALIZE ON WINDOW LOAD
+        // ---------------------------------------------------------------------
+        window.openModal = openModal;
+        window.closeModal = closeModal;
+        window.joinEnteredRoom = joinEnteredRoom;
+        window.generateNewRoom = generateNewRoom;
+        window.copyQuickPairLink = copyQuickPairLink;
+        window.setScreenRole = setScreenRole;
+        window.resetBezel = resetBezel;
+        window.switchFeedTab = switchFeedTab;
+        window.switchBottomTab = switchBottomTab;
+        window.toggleMute = toggleMute;
+        window.toggleFollow = toggleFollow;
+        window.handleLikeButton = handleLikeButton;
+        window.openCommentsDrawer = openCommentsDrawer;
+        window.closeCommentsDrawer = closeCommentsDrawer;
+        window.toggleBookmark = toggleBookmark;
+        window.toggleCaptionExpand = toggleCaptionExpand;
+        window.navigateVideo = navigateVideo;
+        window.submitCustomVideo = submitCustomVideo;
+        window.quickLoadTikTokId = quickLoadTikTokId;
+        window.toggleRealTikTokMode = toggleRealTikTokMode;
+        window.toggleIframePointerMode = toggleIframePointerMode;
+        window.showToast = showToast;
+
+        window.addEventListener('resize', resizeFallbackCanvas);
+
+        function startApp() {
+            setScreenRole(state.role);
+            renderTopTabsUI();
+            updateRealTikTokToggleUI();
+            initTripleSync(state.roomCode);
+            initCloudFirestore();
+            loadActiveVideo(true);
+            requestAnimationFrame(renderCanvasLoop);
+        }
+
+        if (document.readyState === 'complete') {
+            startApp();
+        } else {
+            window.addEventListener('load', startApp);
+        }
+    </script>
+</body>
+</html>
