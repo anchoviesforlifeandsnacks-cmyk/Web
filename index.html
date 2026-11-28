@@ -2,762 +2,539 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="referrer" content="strict-origin-when-cross-origin">
-    <title>TikTok Multi-Screen Sync</title>
-    <!-- Tailwind CSS -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+    <title>Interactive Water Container</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- PeerJS for Zero-Config Cross-Device WebRTC Data Channels -->
-    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-    <!-- Tone.js for Procedural Audio & Beat Sync -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
-    <!-- Font Awesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- Google Fonts: Inter -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-
     <style>
-        :root {
-            --bezel-gap: 0px;
-            --stage-w: 100vw;
-            --stage-h: 100vh;
-            --stage-x: 0px;
-            --stage-y: 0px;
-            --tt-bg: #000000;
-            --tt-surface: #121212;
-            --tt-elevated: #161823;
-            --tt-rose: #FE2C55;
-            --tt-cyan: #25F4EE;
-            --tt-gold: #FACE15;
-            --tt-verified: #20D5EC;
-        }
-
-        * {
-            box-sizing: border-box;
-            -webkit-tap-highlight-color: transparent;
-        }
-
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background-color: var(--tt-bg);
-            color: #ffffff;
             margin: 0;
-            padding: 0;
             overflow: hidden;
-            user-select: none;
-            -webkit-user-select: none;
-            touch-action: none;
-            font-variant-numeric: tabular-nums;
+            background-color: #050505;
+            font-family: 'Inter', sans-serif;
+            touch-action: none; /* Prevent scroll on mobile */
         }
-
-        /* DYNAMIC PHONE STAGE GEOMETRY */
-        #master-stage {
-            position: relative;
-            background: #000000;
-            width: var(--stage-w);
-            height: var(--stage-h);
-            transform: translate3d(var(--stage-x), var(--stage-y), 0);
-            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), width 0.25s ease, height 0.25s ease;
-            will-change: transform;
-        }
-
-        #master-stage.role-solo,
-        #master-stage.role-preview-h,
-        #master-stage.role-preview-v {
+        #canvas-container {
             width: 100vw;
             height: 100vh;
-            transform: translate3d(0, 0, 0);
-        }
-
-        @keyframes vinyl-spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-        .animate-vinyl {
-            animation: vinyl-spin 5.2s linear infinite;
-        }
-
-        .vinyl-disc {
-            background: radial-gradient(circle at center,
-                #18181b 0%,
-                #18181b 38%,
-                #27272a 40%,
-                #09090b 43%,
-                #27272a 55%,
-                #09090b 58%,
-                #1f1f23 72%,
-                #09090b 100%);
-        }
-
-        @keyframes marquee-scroll {
-            0% { transform: translateX(0%); }
-            100% { transform: translateX(-50%); }
-        }
-        .animate-marquee {
-            display: inline-flex;
-            white-space: nowrap;
-            animation: marquee-scroll 10.5s linear infinite;
-        }
-
-        @keyframes heart-burst-pop {
-            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.2) rotate(-16deg); }
-            24% { opacity: 1; transform: translate(-50%, -50%) scale(1.28) rotate(8deg); }
-            55% { opacity: 1; transform: translate(-50%, -68%) scale(1.0) rotate(-4deg); }
-            100% { opacity: 0; transform: translate(-50%, -128%) scale(1.35) rotate(6deg); }
-        }
-        .double-tap-heart {
             position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        .ui-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
             pointer-events: none;
-            z-index: 65;
-            animation: heart-burst-pop 0.85s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-            filter: drop-shadow(0 4px 20px rgba(254, 44, 85, 0.75));
         }
-
-        .tt-text-shadow {
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.82), 0 0 10px rgba(0, 0, 0, 0.35);
-        }
-        .tt-icon-shadow {
-            filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65));
-        }
-
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
-        input[type="range"] {
-            -webkit-appearance: none;
-            appearance: none;
-            background: rgba(255, 255, 255, 0.16);
-            height: 6px;
-            border-radius: 999px;
-        }
-        input[type="range"]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 18px;
-            height: 18px;
-            border-radius: 50%;
-            background: #25F4EE;
-            border: 2px solid #000000;
-            box-shadow: 0 0 10px rgba(37, 244, 238, 0.75);
-            cursor: pointer;
-        }
-
-        #scrubber-track {
-            transition: height 0.15s ease, background-color 0.15s ease;
-        }
-        #scrubber-track:hover {
-            height: 6px;
-            background-color: rgba(255, 255, 255, 0.35);
+        .interactive-btn {
+            pointer-events: auto;
+            transition: all 0.3s ease;
         }
     </style>
+    <!-- Import Three.js and required add-ons for Water and Sky -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Water.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Sky.js"></script>
 </head>
-<body class="bg-black text-white w-screen h-screen overflow-hidden">
+<body>
 
-    <!-- TOAST NOTIFICATION -->
-    <div id="toast-pill" class="fixed top-16 left-1/2 -translate-x-1/2 z-[90] pointer-events-none opacity-0 transition-opacity duration-300 bg-[#161823]/95 border border-white/15 text-white text-xs font-semibold px-4 py-2 rounded-lg shadow-2xl backdrop-blur-md">
-        Synced
-    </div>
+    <div id="canvas-container"></div>
 
-    <!-- MAIN VIEWPORT STAGE -->
-    <div id="viewport-clip" class="relative w-screen h-screen overflow-hidden bg-black">
-        <div id="master-stage" class="role-left">
-
-            <!-- Primary HTML5 Video Player -->
-            <video id="primary-video" class="w-full h-full object-cover" autoplay loop playsinline muted></video>
-
-            <!-- TikTok Embed Player Container -->
-            <div id="tiktok-embed-wrapper" class="hidden w-full h-full relative bg-black flex items-center justify-center overflow-hidden">
-                <iframe
-                    id="tiktok-iframe"
-                    class="w-full h-full border-0 pointer-events-none"
-                    referrerpolicy="strict-origin-when-cross-origin"
-                    allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-                    allowfullscreen>
-                </iframe>
-                <div id="iframe-gesture-shield" class="absolute inset-0 z-10 bg-transparent"></div>
+    <!-- UI Overlay for Permissions, Rooms and Refilling -->
+    <div class="ui-layer" id="ui-container">
+        
+        <!-- Main Menu -->
+        <div id="menu-screen" class="absolute inset-0 bg-slate-950 flex flex-col items-center justify-center p-6 text-center interactive-btn z-50">
+            <div id="loading-spinner" class="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-6"></div>
+            
+            <div id="menu-content" class="hidden flex-col items-center w-full max-w-sm">
+                <h1 class="text-4xl font-bold text-white mb-2 tracking-tight">Water Sync</h1>
+                <p class="text-slate-400 mb-8">Pour water between devices!</p>
+                
+                <button id="btn-solo" class="w-full mb-4 px-6 py-3 bg-slate-800 hover:bg-slate-700 text-white rounded-xl font-bold shadow-lg transition-all active:scale-95">Play Solo</button>
+                
+                <div class="w-full flex items-center justify-center gap-4 my-4 opacity-50">
+                    <div class="h-px bg-slate-400 flex-1"></div>
+                    <span class="text-slate-300 font-medium text-sm uppercase tracking-wider">Multiplayer</span>
+                    <div class="h-px bg-slate-400 flex-1"></div>
+                </div>
+                
+                <button id="btn-create" class="w-full mb-4 px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold shadow-[0_0_15px_rgba(37,99,235,0.4)] transition-all active:scale-95">Create Room</button>
+                
+                <div class="flex w-full gap-2">
+                    <input type="text" id="room-code-input" placeholder="4-Digit Code" maxlength="4" class="flex-1 px-4 py-3 bg-slate-900 border border-slate-700 rounded-xl text-white text-center font-mono text-xl focus:outline-none focus:border-blue-500 uppercase">
+                    <button id="btn-join" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold shadow-[0_0_15px_rgba(5,150,105,0.4)] transition-all active:scale-95">Join</button>
+                </div>
+                <p id="menu-error" class="text-red-400 mt-4 text-sm font-medium h-4"></p>
             </div>
-
-            <!-- Visual Fallback Canvas -->
-            <canvas id="fallback-canvas" class="w-full h-full block hidden"></canvas>
-
-            <div class="fixed inset-x-0 bottom-12 h-56 bg-gradient-to-t from-black/85 via-black/35 to-transparent pointer-events-none z-20"></div>
-
-            <div id="preview-seam-h" class="hidden absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-2 bg-[#121212] border-x border-white/25 z-30 pointer-events-none"></div>
-            <div id="preview-seam-v" class="hidden absolute left-0 right-0 top-1/2 -translate-y-1/2 h-2 bg-[#121212] border-y border-white/25 z-30 pointer-events-none"></div>
-
-            <div id="pause-indicator" class="hidden fixed inset-0 z-20 flex items-center justify-center pointer-events-none">
-                <div class="w-20 h-20 rounded-full bg-black/45 backdrop-blur-sm flex items-center justify-center">
-                    <i class="fa-solid fa-play text-4xl text-white/90 ml-1.5 tt-icon-shadow"></i>
-                </div>
-            </div>
-
-            <!-- TOP NAVIGATION HEADER -->
-            <header class="fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-3 pt-3 pb-2.5 bg-gradient-to-b from-black/75 via-black/30 to-transparent pointer-events-none">
-                <button onclick="openModal('sync-modal')" class="pointer-events-auto flex items-center gap-1.5 bg-[#161823]/85 hover:bg-[#161823] border border-white/15 backdrop-blur-md px-2.5 py-1.5 rounded-full text-[11px] font-bold shadow-lg transition active:scale-95">
-                    <span id="peer-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                    <span id="pill-room-text" class="text-[#25F4EE] font-mono">7841</span>
-                    <span class="text-white/25">|</span>
-                    <span id="pill-role-text" class="text-white">Left</span>
-                    <span id="pill-size-text" class="hidden sm:inline text-[10px] font-mono text-white/60">393×852</span>
-                    <span id="paired-count-badge" class="hidden px-1.5 py-0.2 rounded-full bg-[#FE2C55] text-white text-[10px] font-black">1</span>
-                </button>
-
-                <nav class="pointer-events-auto flex items-center gap-3.5 sm:gap-5 text-[15px] font-bold tracking-tight tt-text-shadow">
-                    <button id="tab-explore" onclick="switchFeedTab('Explore')" class="relative pb-1.5 text-white/65 hover:text-white transition">Explore</button>
-                    <button id="tab-following" onclick="switchFeedTab('Following')" class="relative pb-1.5 text-white/65 hover:text-white transition">Following</button>
-                    <button id="tab-foryou" onclick="switchFeedTab('For You')" class="relative pb-1.5 text-white transition">For You</button>
-                </nav>
-
-                <div class="pointer-events-auto flex items-center gap-1.5">
-                    <button id="top-real-tt-btn" onclick="toggleRealTikTokMode()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#161823]/85 hover:bg-[#161823] border border-white/15 backdrop-blur-md text-[11px] font-bold transition active:scale-95" title="Toggle Real TikTok Embeds">
-                        <i class="fa-brands fa-tiktok text-[11px] text-[#25F4EE]"></i>
-                        <span id="top-real-tt-label" class="text-white">ON</span>
-                    </button>
-                    <button onclick="toggleMute()" class="w-8 h-8 rounded-full bg-[#161823]/85 hover:bg-[#161823] border border-white/15 backdrop-blur-md flex items-center justify-center transition active:scale-95" title="Toggle Audio (M)">
-                        <i id="mute-icon" class="fa-solid fa-volume-xmark text-xs text-[#FE2C55]"></i>
-                    </button>
-                </div>
-            </header>
-
-            <!-- RIGHT ACTION SIDEBAR -->
-            <aside class="fixed right-2.5 bottom-20 z-40 flex flex-col items-center gap-4 pointer-events-auto">
-                <button onclick="toggleFollow()" class="relative w-12 h-12 rounded-full p-[1.5px] bg-white shadow-xl tt-icon-shadow active:scale-95 transition mb-1">
-                    <img id="creator-avatar-img" src="https://placehold.co/100x100/161823/ffffff?text=TT" alt="Creator" class="w-full h-full rounded-full object-cover bg-[#161823]">
-                    <span id="avatar-follow-badge" class="absolute -bottom-2 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-[#FE2C55] text-white flex items-center justify-center text-[11px] font-black shadow-md transition">
-                        <i id="avatar-follow-icon" class="fa-solid fa-plus"></i>
-                    </span>
-                </button>
-
-                <button onclick="handleLikeButton()" class="flex flex-col items-center gap-1 tt-icon-shadow active:scale-90 transition">
-                    <i id="action-heart-icon" class="fa-solid fa-heart text-[32px] text-white transition-colors"></i>
-                    <span id="action-like-count" class="text-[12px] font-semibold text-white tt-text-shadow">0</span>
-                </button>
-
-                <button onclick="openCommentsDrawer()" class="flex flex-col items-center gap-1 tt-icon-shadow active:scale-90 transition">
-                    <i class="fa-solid fa-comment-dots text-[31px] text-white"></i>
-                    <span id="action-comment-count" class="text-[12px] font-semibold text-white tt-text-shadow">0</span>
-                </button>
-
-                <button onclick="toggleBookmark()" class="flex flex-col items-center gap-1 tt-icon-shadow active:scale-90 transition">
-                    <i id="action-bookmark-icon" class="fa-solid fa-bookmark text-[30px] text-white transition-colors"></i>
-                    <span id="action-bookmark-count" class="text-[12px] font-semibold text-white tt-text-shadow">0</span>
-                </button>
-
-                <button onclick="openModal('add-video-modal')" class="flex flex-col items-center gap-1 tt-icon-shadow active:scale-90 transition">
-                    <i class="fa-solid fa-share text-[30px] text-white"></i>
-                    <span id="action-share-count" class="text-[12px] font-semibold text-white tt-text-shadow">0</span>
-                </button>
-
-                <div class="relative mt-1">
-                    <div id="spinning-vinyl" class="w-12 h-12 rounded-full vinyl-disc border border-white/15 p-2.5 animate-vinyl shadow-2xl flex items-center justify-center">
-                        <img id="vinyl-cover-img" src="https://placehold.co/100x100/000000/25f4ee?text=TT" alt="Disc" class="w-full h-full rounded-full object-cover">
-                    </div>
-                </div>
-            </aside>
-
-            <!-- BOTTOM METADATA -->
-            <section class="fixed bottom-16 left-3.5 right-20 z-30 pointer-events-none space-y-1.5">
-                <div class="flex items-center gap-1.5 pointer-events-auto">
-                    <span id="meta-author" class="font-bold text-[15px] text-white tt-text-shadow">@tokyo.drift.fpv</span>
-                    <span id="meta-verified-badge" class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-[#20D5EC] text-black text-[9px] font-black shadow">
-                        <i class="fa-solid fa-check"></i>
-                    </span>
-                    <span id="meta-mode-badge" class="ml-1 text-[10px] font-bold px-2 py-0.5 rounded bg-white/15 backdrop-blur-md text-white/95">HD MP4</span>
-                </div>
-
-                <div class="pointer-events-auto">
-                    <p id="meta-caption" class="text-[13px] text-white/95 leading-[1.35] tt-text-shadow line-clamp-2">Stretching one video across two phones!</p>
-                </div>
-
-                <div class="flex items-center gap-2 text-[13px] text-white/95 max-w-[235px] overflow-hidden tt-text-shadow pt-0.5">
-                    <i class="fa-solid fa-music text-[11px] shrink-0"></i>
-                    <div class="overflow-hidden whitespace-nowrap">
-                        <div class="animate-marquee">
-                            <span id="meta-sound-1" class="mr-8">Original Sound - Tokyo Night Drift</span>
-                            <span id="meta-sound-2" class="mr-8">Original Sound - Tokyo Night Drift</span>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- SCRUBBER PROGRESS TRACK -->
-            <div id="scrubber-track" class="fixed bottom-12 left-0 right-0 h-[2px] bg-white/25 z-40 cursor-pointer">
-                <div id="scrubber-fill" class="h-full bg-white w-0"></div>
-            </div>
-
-            <!-- BOTTOM TABS -->
-            <nav class="fixed bottom-0 left-0 right-0 h-12 bg-black border-t border-white/10 z-40 flex items-center justify-around px-1 text-[10px] font-semibold">
-                <button onclick="switchBottomTab('Home')" class="flex flex-col items-center justify-center gap-0.5 text-white w-14">
-                    <i class="fa-solid fa-house text-[17px]"></i>
-                    <span>Home</span>
-                </button>
-                <button onclick="switchFeedTab('Following')" class="flex flex-col items-center justify-center gap-0.5 text-white/60 hover:text-white transition w-14">
-                    <i class="fa-solid fa-user-group text-[16px]"></i>
-                    <span>Friends</span>
-                </button>
-                <button onclick="openModal('add-video-modal')" class="flex items-center justify-center px-2 active:scale-95 transition" title="Add Stream">
-                    <span class="relative inline-flex items-center justify-center w-[42px] h-[27px] rounded-[7px] bg-white text-black font-black text-base shadow-[3px_0_0_#FE2C55,-3px_0_0_#25F4EE]">
-                        <i class="fa-solid fa-plus text-sm"></i>
-                    </span>
-                </button>
-                <button onclick="openCommentsDrawer()" class="relative flex flex-col items-center justify-center gap-0.5 text-white/60 hover:text-white transition w-14">
-                    <i class="fa-regular fa-message text-[17px]"></i>
-                    <span>Inbox</span>
-                </button>
-                <button onclick="openModal('sync-modal')" class="flex flex-col items-center justify-center gap-0.5 text-white/60 hover:text-white transition w-14">
-                    <i class="fa-solid fa-display text-[16px]"></i>
-                    <span>Screens</span>
-                </button>
-            </nav>
-
         </div>
-    </div>
 
-    <!-- COMMENTS DRAWER -->
-    <div id="comments-drawer" class="fixed inset-x-0 bottom-0 z-50 translate-y-full transition-transform duration-300 bg-[#121212] border-t border-white/10 rounded-t-2xl max-w-xl mx-auto flex flex-col shadow-2xl" style="height: 60vh;">
-        <div class="flex items-center justify-between px-4 py-3 border-b border-white/10">
-            <span class="w-8"></span>
-            <span class="text-[13px] font-bold text-white"><span id="drawer-comment-total">0</span> comments</span>
-            <button onclick="closeCommentsDrawer()" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-white/75">
-                <i class="fa-solid fa-xmark text-sm"></i>
+        <!-- Lobby Screen -->
+        <div id="lobby-screen" class="absolute inset-0 bg-slate-950 hidden flex-col items-center justify-center p-6 text-center interactive-btn z-50">
+            <h2 class="text-2xl font-bold text-slate-300 mb-2">Room Code</h2>
+            <div id="display-room-code" class="text-6xl font-mono font-bold text-white mb-8 tracking-widest bg-slate-900 px-8 py-4 rounded-2xl border border-slate-800 shadow-inner">----</div>
+            <p class="text-blue-400 animate-pulse mb-8 font-medium">Waiting for another player to join...</p>
+            <button id="btn-cancel-room" class="px-6 py-2 text-slate-400 hover:text-white transition-colors">Cancel</button>
+        </div>
+
+        <!-- Sensor Permission Screen -->
+        <div id="sensor-screen" class="absolute inset-0 bg-slate-950 flex flex-col items-center justify-center p-6 text-center interactive-btn z-50 hidden">
+            <div class="w-16 h-16 bg-blue-500/20 rounded-full flex items-center justify-center mb-6">
+                <svg class="w-8 h-8 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+            </div>
+            <h2 class="text-3xl font-bold text-white mb-4">Ready to Pour</h2>
+            <p class="text-slate-400 mb-8 max-w-sm">We need access to your device's motion sensors so you can tilt to pour the water.</p>
+            
+            <button id="btn-start-sensors" class="px-8 py-4 bg-blue-600 hover:bg-blue-500 text-white rounded-full font-bold text-lg shadow-[0_0_20px_rgba(37,99,235,0.5)] active:scale-95 transition-all">
+                Enable & Start
             </button>
         </div>
-        <div id="drawer-comments-list" class="flex-1 overflow-y-auto p-4 space-y-4 no-scrollbar"></div>
+
+        <!-- Refill Button (Appears when empty) -->
+        <button id="refill-btn" class="interactive-btn px-8 py-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-full font-bold text-lg shadow-[0_0_20px_rgba(5,150,105,0.5)] active:scale-95 transition-all opacity-0 scale-90 translate-y-10">
+            Refill Water
+        </button>
+
     </div>
 
-    <!-- MULTI-SCREEN SYNC MODAL -->
-    <div id="sync-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-        <div class="bg-[#161823] border border-white/15 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto no-scrollbar">
-            <div class="flex items-center justify-between">
-                <div>
-                    <h2 class="text-base font-extrabold text-white">Multi-Screen Sync & Placement</h2>
-                    <p id="sync-telemetry-label" class="text-[11px] text-white/55">Room Active</p>
-                </div>
-                <button onclick="closeModal('sync-modal')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/15 flex items-center justify-center text-white/80">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, updateDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-            <!-- DETECTED DEVICE GEOMETRY & ROOM DISPLAY -->
-            <div class="bg-[#121212] border border-white/10 rounded-xl p-3.5 space-y-3">
-                <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-white/75">Detected Geometry</span>
-                    <span id="detected-device-badge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#25F4EE]/15 text-[#25F4EE]">Detecting...</span>
-                </div>
-
-                <div id="dual-phone-diagram" class="flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-black/60 border border-white/5 min-h-[84px]">
-                    <div id="diagram-phone-1" class="flex flex-col items-center justify-center rounded-lg border-2 border-[#25F4EE] bg-[#25F4EE]/10 px-3 py-2 text-center transition-all">
-                        <span class="text-[10px] font-extrabold text-[#25F4EE] uppercase">This Device</span>
-                        <span id="diagram-p1-model" class="text-[11px] font-bold text-white truncate max-w-[120px]">Phone</span>
-                        <span id="diagram-p1-dims" class="text-[10px] font-mono text-white/70">0×0</span>
-                    </div>
-                    <div id="diagram-bezel-bar" class="w-1 h-12 rounded-full bg-white/20"></div>
-                    <div id="diagram-phone-2" class="flex flex-col items-center justify-center rounded-lg border border-dashed border-white/25 bg-white/5 px-3 py-2 text-center transition-all">
-                        <span id="diagram-p2-role" class="text-[10px] font-extrabold text-white/45 uppercase">2nd Screen</span>
-                        <span id="diagram-p2-model" class="text-[11px] font-semibold text-white/60 truncate max-w-[120px]">Waiting...</span>
-                        <span id="diagram-p2-dims" class="text-[10px] font-mono text-white/45">Auto-assigns on join</span>
-                    </div>
-                </div>
-
-                <div class="flex items-center justify-between gap-2 pt-0.5">
-                    <label class="flex items-center gap-2 cursor-pointer text-[11px] font-semibold text-white/85">
-                        <input id="autofit-phone-checkbox" type="checkbox" checked onchange="toggleAutoFitPhones(this.checked)" class="accent-[#25F4EE] w-3.5 h-3.5 rounded">
-                        <span>Auto-Fit Paired Screen Heights</span>
-                    </label>
-                    <button onclick="recalibratePhoneSize()" class="text-[10px] font-bold px-2 py-1 rounded bg-white/10 text-[#25F4EE] transition">
-                        Re-Detect
-                    </button>
-                </div>
-            </div>
-
-            <!-- 4-DIGIT ROOM CODE -->
-            <div class="bg-[#121212] border border-white/10 rounded-xl p-3.5 space-y-2.5">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-white/55">4-Digit Sync Room</label>
-                <div class="flex items-center gap-2">
-                    <input id="room-input" type="text" maxlength="4" inputmode="numeric" placeholder="7841" class="w-full bg-[#161823] border border-white/15 rounded-lg px-3 py-2 text-center font-mono text-lg font-extrabold tracking-[0.35em] text-[#25F4EE] focus:outline-none focus:border-[#25F4EE]">
-                    <button onclick="joinEnteredRoom()" class="px-3.5 py-2 rounded-lg bg-[#25F4EE] text-black font-extrabold text-xs uppercase active:scale-95 transition">Join</button>
-                    <button onclick="generateNewRoom()" class="p-2.5 rounded-lg bg-white/10 text-white active:scale-95 transition" title="Random Room">
-                        <i class="fa-solid fa-dice"></i>
-                    </button>
-                </div>
-                <button onclick="copyQuickPairLink()" class="w-full py-2 rounded-lg bg-white/10 text-xs font-bold text-[#25F4EE] flex items-center justify-center gap-2 transition active:scale-95">
-                    <i class="fa-solid fa-link"></i>
-                    <span id="quick-pair-btn-label">Copy Quick Pair Link (Right Screen)</span>
-                </button>
-            </div>
-
-            <!-- POSITION ROLES -->
-            <div class="space-y-2">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-white/55">Screen Position</label>
-                <div class="grid grid-cols-3 gap-2 text-xs font-bold">
-                    <button id="btn-role-left" onclick="setScreenRole('left')" class="role-card p-2.5 rounded-xl border border-white/10 bg-[#121212] flex flex-col items-center gap-1 transition">
-                        <i class="fa-solid fa-arrow-left text-[#25F4EE]"></i>
-                        <span>Left</span>
-                    </button>
-                    <button id="btn-role-right" onclick="setScreenRole('right')" class="role-card p-2.5 rounded-xl border border-white/10 bg-[#121212] flex flex-col items-center gap-1 transition">
-                        <i class="fa-solid fa-arrow-right text-[#FE2C55]"></i>
-                        <span>Right</span>
-                    </button>
-                    <button id="btn-role-solo" onclick="setScreenRole('solo')" class="role-card p-2.5 rounded-xl border border-white/10 bg-[#121212] flex flex-col items-center gap-1 transition">
-                        <i class="fa-solid fa-mobile-screen text-white"></i>
-                        <span>Solo</span>
-                    </button>
-                    <button id="btn-role-top" onclick="setScreenRole('top')" class="role-card p-2.5 rounded-xl border border-white/10 bg-[#121212] flex flex-col items-center gap-1 transition">
-                        <i class="fa-solid fa-arrow-up text-[#25F4EE]"></i>
-                        <span>Top</span>
-                    </button>
-                    <button id="btn-role-bottom" onclick="setScreenRole('bottom')" class="role-card p-2.5 rounded-xl border border-white/10 bg-[#121212] flex flex-col items-center gap-1 transition">
-                        <i class="fa-solid fa-arrow-down text-[#FE2C55]"></i>
-                        <span>Bottom</span>
-                    </button>
-                    <button id="btn-role-preview-h" onclick="setScreenRole('preview-h')" class="role-card p-2.5 rounded-xl border border-white/10 bg-[#121212] flex flex-col items-center gap-1 transition">
-                        <i class="fa-solid fa-table-columns text-[#FACE15]"></i>
-                        <span>2-Screen H</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- BEZEL GAP OFFSET -->
-            <div class="bg-[#121212] border border-white/10 rounded-xl p-3 space-y-2">
-                <div class="flex items-center justify-between text-xs">
-                    <span class="font-bold text-white/85">Bezel Gap Offset</span>
-                    <span id="bezel-readout" class="font-mono font-bold text-[#25F4EE]">0 px</span>
-                </div>
-                <input id="bezel-range" type="range" min="-80" max="120" value="0" class="w-full">
-            </div>
-
-            <button onclick="closeModal('sync-modal')" class="w-full py-2.5 rounded-xl bg-[#FE2C55] hover:bg-[#ff3b61] text-white font-bold text-xs uppercase tracking-wider active:scale-95 transition">
-                Done
-            </button>
-        </div>
-    </div>
-
-    <!-- ADD VIDEO MODAL -->
-    <div id="add-video-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-        <div class="bg-[#161823] border border-white/15 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
-            <div class="flex items-center justify-between">
-                <h2 class="text-base font-extrabold text-white">Load Stream</h2>
-                <button onclick="closeModal('add-video-modal')" class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/80">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-            <div class="space-y-2.5">
-                <input id="custom-video-input" type="text" placeholder="Paste Video URL or MP4..." class="w-full bg-[#121212] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#25F4EE]">
-                <button onclick="submitCustomVideo()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#25F4EE] to-[#FE2C55] text-black font-extrabold text-xs uppercase tracking-wider active:scale-95 transition">
-                    Stretch & Sync Across Screens
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MAIN CONTROL & SYNC LOGIC -->
-    <script>
-        // 1. GLOBAL STATE DEFINITION
-        const urlParams = new URLSearchParams(window.location.search);
-        const initialRoom = (urlParams.get('room') || Math.floor(1000 + Math.random() * 9000).toString()).replace(/\D/g, '').slice(0, 4) || '7841';
-        const initialRole = urlParams.get('role') || 'left';
-
-        let state = {
-            roomCode: initialRoom,
-            role: initialRole,
-            bezelGap: Number(urlParams.get('bezel')) || 0,
-            autoFitPhones: true,
-            videoIndex: 0,
-            isPlaying: true,
-            isMuted: true,
-            realTikTokEnabled: true,
-            localDevice: null,
-            pairedPeerDevice: null
-        };
-
-        const activePeers = new Map();
-        let broadcastChannel = null;
-        let peerInstance = null;
-        const myPeerId = 'peer_' + Math.random().toString(36).substring(2, 9);
-
-        // 2. DEVICE & GEOMETRY DETECTION
-        function detectLocalPhoneGeometry() {
-            const w = Math.round(window.innerWidth);
-            const h = Math.round(window.innerHeight);
-            const dpr = Number((window.devicePixelRatio || 1).toFixed(2));
-            const shortSide = Math.min(w, h);
-            const longSide = Math.max(w, h);
-
-            let modelName = 'Mobile Device';
-            if (shortSide >= 390 && shortSide <= 440) modelName = 'Modern Smartphone';
-            else if (shortSide >= 600) modelName = 'Tablet Device';
-
-            return { width: w, height: h, dpr, modelName };
+        // Global Variables
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'water-pour-app';
+        let firebaseConfig;
+        try {
+            firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        } catch (e) {
+            firebaseConfig = null;
         }
+        const initialToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
 
-        state.localDevice = detectLocalPhoneGeometry();
+        let app, db, auth, userId;
+        let currentRoomRef = null;
+        let unsubscribeRoom = null;
+        
+        let isMultiplayer = false;
+        let mySlot = null; // 'p1' or 'p2'
+        let otherSlot = null;
 
-        // 3. CORE GEOMETRY ENGINE & AUTO ROLE ASSIGNMENT
-        function applyMultiScreenStageGeometry() {
-            const stage = document.getElementById('master-stage');
-            if (!stage) return;
+        // ThreeJS variables
+        let scene, camera, renderer, water, sky, waterGroup;
+        
+        // Physics & Sensor variables
+        let currentPitch = 0, currentRoll = 0;
+        let targetPitch = 0, targetRoll = 0;
+        
+        let waterLevel = 0;      // Current Y position of water
+        const maxLevel = 0;      // Full (half screen)
+        const minLevel = -60;    // Empty (off bottom of screen)
+        
+        let isPouring = false;
+        let isRefilling = false;
+        
+        // Network syncing vars
+        let pendingSpill = 0;
+        let remoteOtherWater = 0;
+        let lastSyncTime = 0;
+        const SYNC_INTERVAL = 100; // ms
 
-            const d = state.localDevice || detectLocalPhoneGeometry();
-            const peer = state.pairedPeerDevice;
-            const role = state.role || 'left';
-            const bezel = Number(state.bezelGap) || 0;
+        // Initialize App & UI
+        initThreeJS();
+        initFirebase();
 
-            stage.className = `role-${role}`;
+        // UI Listeners
+        document.getElementById('btn-solo').addEventListener('click', () => startMode('solo'));
+        document.getElementById('btn-create').addEventListener('click', createRoom);
+        document.getElementById('btn-join').addEventListener('click', joinRoom);
+        document.getElementById('btn-cancel-room').addEventListener('click', cancelRoom);
+        document.getElementById('btn-start-sensors').addEventListener('click', requestSensorPermissions);
+        document.getElementById('refill-btn').addEventListener('click', refillWater);
 
-            const pillRole = document.getElementById('pill-role-text');
-            if (pillRole) pillRole.textContent = role.toUpperCase();
-
-            const seamH = document.getElementById('preview-seam-h');
-            const seamV = document.getElementById('preview-seam-v');
-            if (seamH) seamH.classList.toggle('hidden', role !== 'preview-h');
-            if (seamV) seamV.classList.toggle('hidden', role !== 'preview-v');
-
-            document.querySelectorAll('.role-card').forEach(el => {
-                el.classList.remove('border-2', 'border-[#25F4EE]', 'bg-[#25F4EE]/15');
-                el.classList.add('border', 'border-white/10', 'bg-[#121212]');
-            });
-            const activeBtn = document.getElementById(`btn-role-${role}`);
-            if (activeBtn) {
-                activeBtn.classList.remove('border', 'border-white/10', 'bg-[#121212]');
-                activeBtn.classList.add('border-2', 'border-[#25F4EE]', 'bg-[#25F4EE]/15');
-            }
-
-            if (role === 'solo' || role === 'preview-h' || role === 'preview-v') {
-                stage.style.setProperty('--stage-w', '100vw');
-                stage.style.setProperty('--stage-h', '100vh');
-                stage.style.setProperty('--stage-x', '0px');
-                stage.style.setProperty('--stage-y', '0px');
+        async function initFirebase() {
+            if (!firebaseConfig) {
+                // Fallback if no firebase config provided
+                showMenu();
                 return;
             }
 
-            const localW = d.width || window.innerWidth;
-            const localH = d.height || window.innerHeight;
-            const peerW = (state.autoFitPhones && peer && peer.width) ? peer.width : localW;
-            const peerH = (state.autoFitPhones && peer && peer.height) ? peer.height : localH;
+            app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
 
-            if (role === 'left' || role === 'right') {
-                const totalW = localW + peerW + bezel;
-                const targetH = state.autoFitPhones ? Math.max(localH, peerH) : localH;
-                const offsetX = role === 'right' ? -(localW + bezel) : 0;
-                const offsetY = Math.round((localH - targetH) / 2);
-
-                stage.style.setProperty('--stage-w', `${totalW}px`);
-                stage.style.setProperty('--stage-h', `${targetH}px`);
-                stage.style.setProperty('--stage-x', `${offsetX}px`);
-                stage.style.setProperty('--stage-y', `${offsetY}px`);
-            } else if (role === 'top' || role === 'bottom') {
-                const targetW = state.autoFitPhones ? Math.max(localW, peerW) : localW;
-                const totalH = localH + peerH + bezel;
-                const offsetX = Math.round((localW - targetW) / 2);
-                const offsetY = role === 'bottom' ? -(localH + bezel) : 0;
-
-                stage.style.setProperty('--stage-w', `${targetW}px`);
-                stage.style.setProperty('--stage-h', `${totalH}px`);
-                stage.style.setProperty('--stage-x', `${offsetX}px`);
-                stage.style.setProperty('--stage-y', `${offsetY}px`);
-            }
-        }
-
-        function setScreenRole(role) {
-            state.role = role;
-            updateUI();
-            applyMultiScreenStageGeometry();
-            broadcastSyncState('ROLE_CHANGE', { role, device: state.localDevice });
-        }
-
-        function updateUI() {
-            const pillSize = document.getElementById('pill-size-text');
-            if (pillSize) pillSize.textContent = `${state.localDevice.width}×${state.localDevice.height}`;
-
-            const badge = document.getElementById('detected-device-badge');
-            if (badge) badge.textContent = `${state.localDevice.width}×${state.localDevice.height} @${state.localDevice.dpr}x`;
-
-            const p1Model = document.getElementById('diagram-p1-model');
-            const p1Dims = document.getElementById('diagram-p1-dims');
-            if (p1Model) p1Model.textContent = state.localDevice.modelName;
-            if (p1Dims) p1Dims.textContent = `${state.localDevice.width}×${state.localDevice.height} • ${state.role.toUpperCase()}`;
-
-            const p2Card = document.getElementById('diagram-phone-2');
-            const p2Role = document.getElementById('diagram-p2-role');
-            const p2Model = document.getElementById('diagram-p2-model');
-            const p2Dims = document.getElementById('diagram-p2-dims');
-
-            if (state.pairedPeerDevice) {
-                const p2 = state.pairedPeerDevice;
-                p2Card.className = 'flex flex-col items-center justify-center rounded-lg border-2 border-[#FE2C55] bg-[#FE2C55]/10 px-3 py-2 text-center transition-all';
-                p2Role.className = 'text-[10px] font-extrabold text-[#FE2C55] uppercase';
-                p2Role.textContent = `Paired (${(p2.role || '2nd').toUpperCase()})`;
-                p2Model.className = 'text-[11px] font-bold text-white truncate max-w-[120px]';
-                p2Model.textContent = p2.modelName || 'Paired Phone';
-                p2Dims.className = 'text-[10px] font-mono text-white/75';
-                p2Dims.textContent = `${p2.width}×${p2.height}`;
-            } else {
-                p2Card.className = 'flex flex-col items-center justify-center rounded-lg border border-dashed border-white/25 bg-white/5 px-3 py-2 text-center transition-all';
-                p2Role.className = 'text-[10px] font-extrabold text-white/45 uppercase';
-                p2Role.textContent = '2nd Screen';
-                p2Model.className = 'text-[11px] font-semibold text-white/60 truncate max-w-[120px]';
-                p2Model.textContent = 'Waiting for join...';
-                p2Dims.className = 'text-[10px] font-mono text-white/45';
-                p2Dims.textContent = 'Auto-assigns on join';
-            }
-        }
-
-        // 4. MULTI-SCREEN SYNC PROTOCOL & SECOND PERSON ROLE AUTO-ASSIGNMENT
-        function initSyncRoom(roomCode) {
-            state.roomCode = roomCode;
-            document.getElementById('room-input').value = roomCode;
-            document.getElementById('pill-room-text').textContent = roomCode;
-
-            if (broadcastChannel) broadcastChannel.close();
             try {
-                broadcastChannel = new BroadcastChannel('tt_room_' + roomCode);
-                broadcastChannel.onmessage = (ev) => handleIncomingSync(ev.data);
-            } catch (e) {}
-
-            broadcastSyncState('JOIN', { peerId: myPeerId, device: state.localDevice, role: state.role });
-            showToast(`Connected to Room ${roomCode}`);
+                if (initialToken) {
+                    await signInWithCustomToken(auth, initialToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                userId = auth.currentUser.uid;
+                showMenu();
+            } catch (err) {
+                console.error("Auth error:", err);
+                showMenu(); // Fallback to solo
+            }
         }
 
-        function broadcastSyncState(type, payload = {}) {
-            const pkt = {
-                type,
-                sender: myPeerId,
-                roomCode: state.roomCode,
-                role: state.role,
-                device: state.localDevice,
-                timestamp: Date.now(),
-                ...payload
-            };
-            if (broadcastChannel) broadcastChannel.postMessage(pkt);
+        function showMenu() {
+            document.getElementById('loading-spinner').classList.add('hidden');
+            document.getElementById('menu-content').classList.remove('hidden');
+            document.getElementById('menu-content').classList.add('flex');
         }
 
-        function handleIncomingSync(pkt) {
-            if (!pkt || pkt.sender === myPeerId) return;
+        function showError(msg) {
+            const errEl = document.getElementById('menu-error');
+            errEl.innerText = msg;
+            setTimeout(() => errEl.innerText = '', 3000);
+        }
 
-            if (pkt.type === 'JOIN' || pkt.type === 'HEARTBEAT' || pkt.type === 'ROLE_CHANGE') {
-                activePeers.set(pkt.sender, pkt);
-                state.pairedPeerDevice = { ...pkt.device, role: pkt.role };
+        async function createRoom() {
+            if (!userId) return showError("Not connected to server.");
+            
+            const btn = document.getElementById('btn-create');
+            btn.innerText = "Creating...";
+            
+            const roomCode = Math.floor(1000 + Math.random() * 9000).toString();
+            currentRoomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomCode);
+            
+            try {
+                await setDoc(currentRoomRef, {
+                    p1: userId,
+                    p1_water: maxLevel,
+                    p2: null,
+                    p2_water: minLevel,
+                    status: 'waiting'
+                });
+                
+                mySlot = 'p1';
+                otherSlot = 'p2';
+                isMultiplayer = true;
+                waterLevel = maxLevel; // Host starts full
+                
+                document.getElementById('menu-screen').classList.add('hidden');
+                document.getElementById('lobby-screen').classList.remove('hidden');
+                document.getElementById('lobby-screen').classList.add('flex');
+                document.getElementById('display-room-code').innerText = roomCode;
+                
+                listenToRoom();
+            } catch (err) {
+                showError("Error creating room.");
+                console.error(err);
+            }
+            btn.innerText = "Create Room";
+        }
 
-                // AUTO-ASSIGN ROLE FOR SECOND PERSON JOINING
-                if (pkt.type === 'JOIN') {
-                    // If existing peer is 'left' or 'solo', auto-assign incoming peer to 'right'
-                    if (state.role === 'left' && pkt.role === 'left') {
-                        // The existing device remains left; acknowledge to new peer
-                        broadcastSyncState('ASSIGN_ROLE', { target: pkt.sender, suggestedRole: 'right' });
+        async function joinRoom() {
+            if (!userId) return showError("Not connected to server.");
+            
+            const codeInput = document.getElementById('room-code-input').value.trim().toUpperCase();
+            if (codeInput.length !== 4) return showError("Invalid code format.");
+
+            const btn = document.getElementById('btn-join');
+            btn.innerText = "...";
+            
+            currentRoomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', codeInput);
+            
+            try {
+                const snap = await getDoc(currentRoomRef);
+                if (snap.exists() && snap.data().status === 'waiting') {
+                    await updateDoc(currentRoomRef, {
+                        p2: userId,
+                        status: 'playing'
+                    });
+                    
+                    mySlot = 'p2';
+                    otherSlot = 'p1';
+                    isMultiplayer = true;
+                    waterLevel = minLevel; // Joiner starts empty
+                    
+                    document.getElementById('menu-screen').classList.add('hidden');
+                    listenToRoom();
+                    startMode('multiplayer');
+                } else {
+                    showError("Room not found or full.");
+                }
+            } catch (err) {
+                showError("Error joining room.");
+                console.error(err);
+            }
+            btn.innerText = "Join";
+        }
+
+        function cancelRoom() {
+            if (unsubscribeRoom) unsubscribeRoom();
+            currentRoomRef = null;
+            document.getElementById('lobby-screen').classList.add('hidden');
+            document.getElementById('lobby-screen').classList.remove('flex');
+            document.getElementById('menu-screen').classList.remove('hidden');
+        }
+
+        function listenToRoom() {
+            if (unsubscribeRoom) unsubscribeRoom();
+            
+            unsubscribeRoom = onSnapshot(currentRoomRef, (docSnap) => {
+                if (!docSnap.exists()) {
+                    showError("Room was closed.");
+                    cancelRoom();
+                    return;
+                }
+                
+                const data = docSnap.data();
+                
+                // If waiting and p2 joins
+                if (mySlot === 'p1' && data.status === 'playing' && document.getElementById('lobby-screen').classList.contains('flex')) {
+                    document.getElementById('lobby-screen').classList.add('hidden');
+                    document.getElementById('lobby-screen').classList.remove('flex');
+                    startMode('multiplayer');
+                }
+
+                // If playing, update remote water state if we aren't pouring
+                if (data.status === 'playing') {
+                    remoteOtherWater = data[otherSlot + '_water'];
+                    const dbMyWater = data[mySlot + '_water'];
+                    
+                    // Accept remote water value if someone else is pouring into us
+                    if (!isPouring && !isRefilling && dbMyWater !== undefined) {
+                        // Smooth out minor network jitter locally
+                        waterLevel = dbMyWater;
                     }
                 }
-
-                if (pkt.type === 'ASSIGN_ROLE' && pkt.target === myPeerId) {
-                    setScreenRole(pkt.suggestedRole || 'right');
-                    showToast(`Automatically configured as 2nd Screen (${state.role.toUpperCase()})`);
-                }
-
-                updateUI();
-                applyMultiScreenStageGeometry();
-            }
-        }
-
-        setInterval(() => {
-            broadcastSyncState('HEARTBEAT');
-        }, 500);
-
-        // 5. MEDIA CONTROLS & INTERFACE BINDINGS
-        function openModal(id) { document.getElementById(id)?.classList.remove('hidden'); }
-        function closeModal(id) { document.getElementById(id)?.classList.add('hidden'); }
-        function showToast(msg) {
-            const p = document.getElementById('toast-pill');
-            if (p) {
-                p.textContent = msg;
-                p.classList.remove('opacity-0');
-                setTimeout(() => p.classList.add('opacity-0'), 2200);
-            }
-        }
-
-        function joinEnteredRoom() {
-            const val = document.getElementById('room-input').value.replace(/\D/g, '').slice(0, 4);
-            if (val.length === 4) initSyncRoom(val);
-        }
-
-        function generateNewRoom() {
-            const code = Math.floor(1000 + Math.random() * 9000).toString();
-            initSyncRoom(code);
-        }
-
-        function copyQuickPairLink() {
-            const targetRole = state.role === 'left' ? 'right' : 'left';
-            const url = `${window.location.origin}${window.location.pathname}?room=${state.roomCode}&role=${targetRole}`;
-            navigator.clipboard.writeText(url).then(() => {
-                showToast(`Copied pair link for ${targetRole.toUpperCase()} screen!`);
+            }, (error) => {
+                console.error("Room listener error:", error);
             });
         }
 
-        function recalibratePhoneSize() {
-            state.localDevice = detectLocalPhoneGeometry();
-            updateUI();
-            applyMultiScreenStageGeometry();
-            showToast('Screen size updated');
-        }
-
-        function toggleAutoFitPhones(val) {
-            state.autoFitPhones = val;
-            applyMultiScreenStageGeometry();
-        }
-
-        function toggleMute() {
-            const vid = document.getElementById('primary-video');
-            if (vid) {
-                vid.muted = !vid.muted;
-                state.isMuted = vid.muted;
-                document.getElementById('mute-icon').className = vid.muted ?
-                    "fa-solid fa-volume-xmark text-xs text-[#FE2C55]" : "fa-solid fa-volume-high text-xs text-[#25F4EE]";
+        function startMode(mode) {
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('sensor-screen').classList.remove('hidden');
+            document.getElementById('sensor-screen').classList.add('flex');
+            
+            if (mode === 'solo') {
+                isMultiplayer = false;
+                waterLevel = maxLevel;
             }
         }
 
-        function submitCustomVideo() {
-            const url = document.getElementById('custom-video-input').value.trim();
-            if (url) {
-                const vid = document.getElementById('primary-video');
-                vid.src = url;
-                vid.play();
-                closeModal('add-video-modal');
-                showToast('Stream synced across displays');
+        function requestSensorPermissions() {
+            const btn = document.getElementById('btn-start-sensors');
+            btn.innerText = "Starting...";
+
+            // Check if iOS 13+ DeviceOrientationEvent permission API exists
+            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                DeviceOrientationEvent.requestPermission()
+                    .then(permissionState => {
+                        if (permissionState === 'granted') {
+                            startExperience();
+                        } else {
+                            startExperience(); // Fallback
+                        }
+                    })
+                    .catch(console.error);
+            } else {
+                startExperience();
             }
         }
 
-        // Initialize Bezel Slider & Default Audio/Video Source
-        document.addEventListener('DOMContentLoaded', () => {
-            const bezelRange = document.getElementById('bezel-range');
-            if (bezelRange) {
-                bezelRange.value = state.bezelGap;
-                bezelRange.addEventListener('input', (e) => {
-                    state.bezelGap = Number(e.target.value);
-                    document.getElementById('bezel-readout').textContent = `${state.bezelGap} px`;
-                    applyMultiScreenStageGeometry();
-                });
+        function startExperience() {
+            document.getElementById('sensor-screen').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('sensor-screen').classList.add('hidden');
+                document.getElementById('sensor-screen').classList.remove('flex');
+            }, 300);
+
+            window.addEventListener('deviceorientation', handleOrientation);
+            animate(); // Start render & physics loop
+        }
+
+        function handleOrientation(event) {
+            let beta = event.beta;
+            let gamma = event.gamma;
+
+            if (beta === null) beta = 90;
+            if (gamma === null) gamma = 0;
+
+            targetPitch = THREE.MathUtils.degToRad(90 - beta);
+            targetRoll = THREE.MathUtils.degToRad(-gamma);
+        }
+
+        function refillWater() {
+            isRefilling = true;
+            document.getElementById('refill-btn').classList.remove('opacity-100', 'scale-100', 'translate-y-0');
+            document.getElementById('refill-btn').classList.add('opacity-0', 'scale-90', 'translate-y-10');
+            document.getElementById('refill-btn').style.pointerEvents = 'none';
+        }
+
+        function initThreeJS() {
+            const container = document.getElementById('canvas-container');
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 0.6;
+            container.appendChild(renderer.domElement);
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x020617);
+            
+            camera = new THREE.PerspectiveCamera(55, container.clientWidth / container.clientHeight, 1, 20000);
+            camera.position.set(0, 0, 80);
+
+            waterGroup = new THREE.Group();
+            scene.add(waterGroup);
+
+            const waterGeometry = new THREE.PlaneGeometry(2000, 2000);
+            const textureLoader = new THREE.TextureLoader();
+            const waterNormals = textureLoader.load(
+                'https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/waternormals.jpg',
+                function (texture) { texture.wrapS = texture.wrapT = THREE.RepeatWrapping; }
+            );
+
+            water = new THREE.Water(
+                waterGeometry,
+                {
+                    textureWidth: 512,
+                    textureHeight: 512,
+                    waterNormals: waterNormals,
+                    sunDirection: new THREE.Vector3(0, 1, 0),
+                    sunColor: 0xffffff,
+                    waterColor: 0x001e0f,
+                    distortionScale: 3.7,
+                    fog: scene.fog !== undefined
+                }
+            );
+            water.rotation.x = -Math.PI / 2;
+            waterGroup.add(water);
+
+            const depthGeometry = new THREE.BoxGeometry(2000, 1000, 2000);
+            const depthMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x001209,
+                roughness: 1,
+                metalness: 0
+            });
+            const depthMesh = new THREE.Mesh(depthGeometry, depthMaterial);
+            depthMesh.position.y = -500; 
+            waterGroup.add(depthMesh);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(0, 1, 0);
+            scene.add(directionalLight);
+
+            sky = new THREE.Sky();
+            sky.scale.setScalar(10000);
+            
+            const skyUniforms = sky.material.uniforms;
+            skyUniforms[ 'turbidity' ].value = 10;
+            skyUniforms[ 'rayleigh' ].value = 2;
+            skyUniforms[ 'mieCoefficient' ].value = 0.005;
+            skyUniforms[ 'mieDirectionalG' ].value = 0.8;
+
+            const pmremGenerator = new THREE.PMREMGenerator(renderer);
+            const sun = new THREE.Vector3();
+            const phi = THREE.MathUtils.degToRad(85); 
+            const theta = THREE.MathUtils.degToRad(180);
+            sun.setFromSphericalCoords(1, phi, theta);
+            
+            sky.material.uniforms[ 'sunPosition' ].value.copy(sun);
+            water.material.uniforms[ 'sunDirection' ].value.copy(sun).normalize();
+            
+            scene.environment = pmremGenerator.fromScene(sky).texture;
+
+            window.addEventListener('resize', () => {
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            });
+        }
+
+        function updatePhysics() {
+            currentPitch += (targetPitch - currentPitch) * 0.08;
+            currentRoll += (targetRoll - currentRoll) * 0.08;
+
+            waterGroup.rotation.x = currentPitch;
+            waterGroup.rotation.z = currentRoll;
+
+            const pitchDeg = THREE.MathUtils.radToDeg(currentPitch);
+            const rollDeg = THREE.MathUtils.radToDeg(currentRoll);
+            
+            let spillRate = 0;
+
+            if (pitchDeg > 45) spillRate += (pitchDeg - 45) * 0.02;
+            if (pitchDeg < -45) spillRate += Math.abs(pitchDeg + 45) * 0.02;
+            if (Math.abs(rollDeg) > 40) spillRate += (Math.abs(rollDeg) - 40) * 0.02;
+
+            if (isRefilling) {
+                waterLevel += 1.5;
+                if (waterLevel >= maxLevel) {
+                    waterLevel = maxLevel;
+                    isRefilling = false;
+                    syncSpill(true); // Force sync after refill
+                }
+            } else if (spillRate > 0 && waterLevel > minLevel) {
+                const actualSpill = Math.min(spillRate, waterLevel - minLevel);
+                waterLevel -= actualSpill;
+                isPouring = true;
+                
+                if (isMultiplayer) {
+                    pendingSpill += actualSpill;
+                    syncSpill();
+                }
+
+                if (waterLevel <= minLevel) {
+                    waterLevel = minLevel;
+                    const refillBtn = document.getElementById('refill-btn');
+                    refillBtn.style.pointerEvents = 'auto';
+                    refillBtn.classList.remove('opacity-0', 'scale-90', 'translate-y-10');
+                    refillBtn.classList.add('opacity-100', 'scale-100', 'translate-y-0');
+                }
+            } else {
+                isPouring = false;
             }
 
-            const video = document.getElementById('primary-video');
-            if (video) {
-                video.src = 'https://assets.mixkit.co/videos/preview/mixkit-tree-with-yellow-flowers-1173-large.mp4';
+            // Sync periodically if refilling
+            if (isRefilling && isMultiplayer) {
+                syncSpill();
             }
 
-            // Global Export of Event Handlers
-            window.openModal = openModal;
-            window.closeModal = closeModal;
-            window.joinEnteredRoom = joinEnteredRoom;
-            window.generateNewRoom = generateNewRoom;
-            window.copyQuickPairLink = copyQuickPairLink;
-            window.setScreenRole = setScreenRole;
-            window.recalibratePhoneSize = recalibratePhoneSize;
-            window.toggleAutoFitPhones = toggleAutoFitPhones;
-            window.toggleMute = toggleMute;
-            window.submitCustomVideo = submitCustomVideo;
+            waterGroup.position.y = waterLevel;
+        }
 
-            // Start Sync Engine
-            initSyncRoom(state.roomCode);
-            applyMultiScreenStageGeometry();
-            updateUI();
-        });
+        function syncSpill(force = false) {
+            const now = Date.now();
+            if ((force || now - lastSyncTime > SYNC_INTERVAL) && currentRoomRef) {
+                lastSyncTime = now;
+                
+                let otherWaterNew = remoteOtherWater + pendingSpill;
+                if (otherWaterNew > maxLevel) otherWaterNew = maxLevel; // Cap other player's water
+                
+                // Fire and forget update
+                updateDoc(currentRoomRef, {
+                    [mySlot + '_water']: Number(waterLevel.toFixed(2)),
+                    [otherSlot + '_water']: Number(otherWaterNew.toFixed(2))
+                }).catch(e => console.error("Sync error:", e));
+                
+                pendingSpill = 0;
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            updatePhysics();
+            
+            const timeSpeed = isPouring ? 1.5 : 1.0;
+            water.material.uniforms[ 'time' ].value += (1.0 / 60.0) * timeSpeed;
+            
+            renderer.render(scene, camera);
+        }
     </script>
 </body>
 </html>
