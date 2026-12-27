@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Conversation</title>
+<meta name="claude:search" content="Conversation recorder and timeline in the browser with a liquid glass design. Shows speech with speaker labels, recognizes sounds such as impacts, tones, noise and rumble, plays back any moment from the last 10 minutes, and can reduce background noise on playback. Recognition uses the browser's speech service.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%99%3C/text%3E%3C/svg%3E">
+<style>
+:root{ box-sizing:border-box; color-scheme:light dark;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;min-height:100vh;font:19px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;
+  color:#1c1c1e;-webkit-font-smoothing:antialiased;background-attachment:fixed;
+  background:
+    radial-gradient(900px 620px at 0% -10%, #b9dcff 0%, transparent 60%),
+    radial-gradient(820px 620px at 100% 12%, #ffcbe6 0%, transparent 60%),
+    radial-gradient(920px 720px at 60% 115%, #c8ffe0 0%, transparent 60%),
+    #e9eef8}
+@media (prefers-color-scheme:dark){
+  body{color:#f5f5f7;background:
+    radial-gradient(900px 620px at 0% -10%, #22477f 0%, transparent 60%),
+    radial-gradient(820px 620px at 100% 12%, #53225a 0%, transparent 60%),
+    radial-gradient(920px 720px at 60% 115%, #1e5346 0%, transparent 60%),
+    #0a0d14}
+}
+.wrap{max-width:780px;margin:0 auto;padding:28px 18px 72px;display:grid;gap:18px}
+h1{font-size:2.3rem;font-weight:750;letter-spacing:-.02em;margin:0;line-height:1.1}
+h2{font-size:1.35rem;font-weight:650;margin:0 0 12px}
+.sub{margin:6px 0 0;opacity:.7;font-size:1.1rem}
+.glass{position:relative;isolation:isolate;border-radius:30px;padding:22px;
+  background:linear-gradient(145deg,rgba(255,255,255,.66),rgba(255,255,255,.2));
+  -webkit-backdrop-filter:blur(30px) saturate(190%);backdrop-filter:blur(30px) saturate(190%);
+  border:1px solid rgba(255,255,255,.65);
+  box-shadow:0 18px 50px rgba(30,60,120,.16),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.3)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.35),transparent 42%)}
+@media (prefers-color-scheme:dark){
+  .glass{background:linear-gradient(145deg,rgba(255,255,255,.15),rgba(255,255,255,.04));
+    border-color:rgba(255,255,255,.18);
+    box-shadow:0 18px 50px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.18)}
+}
+.pill{font:inherit;font-weight:620;font-size:1.05rem;padding:12px 22px;border-radius:999px;cursor:pointer;color:inherit;
+  border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.6);
+  -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+  box-shadow:0 6px 18px rgba(30,60,120,.12),inset 0 1px 0 #fff;transition:transform .15s ease}
+.pill:active{transform:scale(.97)}
+.pill:disabled{opacity:.45;cursor:default}
+.pill.primary{background:linear-gradient(#56a9ff,#0a84ff);color:#fff;border-color:transparent;
+  box-shadow:0 12px 28px rgba(10,132,255,.38),inset 0 1px 0 rgba(255,255,255,.55)}
+.pill.stop{background:linear-gradient(#ff6d63,#ff453a);color:#fff;border-color:transparent;
+  box-shadow:0 12px 28px rgba(255,69,58,.35),inset 0 1px 0 rgba(255,255,255,.5)}
+.pill.big{width:100%;font-size:1.3rem;padding:20px}
+@media (prefers-color-scheme:dark){.pill{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.sp{flex:1}
+.time{font-variant-numeric:tabular-nums;font-size:1.05rem;opacity:.75}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:rgba(120,120,128,.16)}
+.seg button{font:inherit;font-size:1rem;border:0;background:transparent;color:inherit;padding:7px 14px;border-radius:999px;cursor:pointer}
+.seg button.on{background:#fff;color:#1c1c1e;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+@media (prefers-color-scheme:dark){.seg button.on{background:rgba(255,255,255,.22);color:#fff}}
+#tl{display:block;width:100%;height:280px;border-radius:20px;background:rgba(255,255,255,.22);touch-action:none;cursor:pointer}
+@media (prefers-color-scheme:dark){#tl{background:rgba(0,0,0,.25)}}
+.check{display:flex;align-items:center;gap:10px;font-size:1.02rem;opacity:.85;margin-top:12px}
+#status{margin:14px 0 0;opacity:.75;font-size:1.05rem;min-height:2.6em}
+.items{display:grid;gap:12px}
+.item{display:grid;grid-template-columns:auto 1fr;gap:14px;padding:16px 18px;border-radius:22px;
+  background:rgba(255,255,255,.42);border:1px solid rgba(255,255,255,.55)}
+@media (prefers-color-scheme:dark){.item{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12)}}
+.t{font-variant-numeric:tabular-nums;font-size:1rem;opacity:.6;padding-top:6px;min-width:48px}
+.chip{display:inline-block;font-size:.92rem;font-weight:650;color:#fff;padding:3px 12px;border-radius:999px;margin-bottom:8px}
+.text{margin:0;font-size:1.45rem;line-height:1.5}
+.word{font:inherit;font-size:inherit;color:inherit;background:none;border:0;border-radius:8px;padding:2px 3px;cursor:pointer}
+.word:hover:not(:disabled){background:rgba(120,120,128,.2)}
+.word:disabled{cursor:default;opacity:.7}
+.snd{display:flex;align-items:center;gap:12px;font-size:1.15rem;font-weight:580}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.small{font-size:.95rem;opacity:.7}
+.empty{opacity:.65;text-align:center;padding:26px 0;margin:0}
+details summary{cursor:pointer;font-size:1.35rem;font-weight:650}
+details > *:not(summary){margin-top:14px}
+.spk{display:flex;align-items:center;gap:12px;margin:8px 0}
+.spk input{font:inherit;flex:1;min-width:0;padding:8px 12px;border-radius:12px;border:1px solid rgba(120,120,128,.3);background:rgba(255,255,255,.5);color:inherit}
+@media (prefers-color-scheme:dark){.spk input{background:rgba(255,255,255,.08)}}
+.hint{margin:0;opacity:.7;font-size:1rem}
+:focus-visible{outline:3px solid #0a84ff;outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>Conversation</h1>
+    <p class="sub">Listen, replay, and tap anything. The last 10 minutes are kept in this tab.</p>
+  </header>
+
+  <section class="glass">
+    <button id="toggle" class="pill primary big">Start listening</button>
+    <p id="status" role="status">Everyone in the room should know they're being recorded and transcribed.</p>
+  </section>
+
+  <section class="glass">
+    <div class="bar">
+      <button id="play" class="pill">Play</button>
+      <span id="time" class="time">0:00 / 0:00</span>
+      <span class="sp"></span>
+      <div class="seg" id="zoom" role="group" aria-label="Timeline zoom">
+        <button data-z="15">15 s</button>
+        <button data-z="60" class="on">1 m</button>
+        <button data-z="180">3 m</button>
+        <button data-z="600">All</button>
+      </div>
+    </div>
+    <canvas id="tl" aria-label="Conversation timeline. Tap or drag to choose a moment and play from there."></canvas>
+    <label class="check"><input type="checkbox" id="clean" checked> Reduce background noise on playback</label>
+  </section>
+
+  <section class="glass">
+    <h2>Timeline</h2>
+    <div id="items" class="items"></div>
+  </section>
+
+  <details class="glass">
+    <summary>Speakers and settings</summary>
+    <div id="speakers"></div>
+    <div class="bar">
+      <label class="check" style="margin:0">Match threshold
+        <input id="thr" type="range" min="0.5" max="3" step="0.1" value="1.6">
+      </label>
+    </div>
+    <div class="bar">
+      <button id="copy" class="pill">Copy timeline</button>
+      <button id="clear" class="pill">Clear</button>
+    </div>
+    <p class="hint">Rename a speaker once you know who they are. Only name people who agreed to be recorded. Speech recognition is done by the browser's speech service, which can receive the audio. Sounds are recognized with simple rules, so they're a guide, not a certainty.</p>
+  </details>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const SR16 = 16000, BUF_SEC = 600, CAP = BUF_SEC * SR16;
+const BINS = 1024, BANDS = Array.from({ length: 10 }, (_, i) => 150 * Math.pow(5000 / 150, i / 9));
+const SPK_COL = ['#0a84ff', '#30d158', '#ff9f0a', '#bf5af2', '#ff375f', '#64d2ff'];
+const KIND_COL = { impact: '#ff453a', tone: '#bf5af2', noise: '#64d2ff', rumble: '#30d158', sound: '#8e8e93' };
+const KIND_LABEL = { impact: 'Impact', tone: 'Tone', noise: 'Noise', rumble: 'Rumble', sound: 'Sound' };
+const DARK = matchMedia('(prefers-color-scheme: dark)').matches;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+// Audio is stored as 16 kHz mono in one ring buffer. Time is seconds since the first start.
+const ring = new Float32Array(CAP);
+let total = 0, acc = 0;
+const T = () => total / SR16;
+const bufStart = () => Math.max(0, (total - CAP) / SR16);
+
+let ctx = null, stream = null, srcNode = null, proc = null, mute = null, an = null, anBuf = null, prevDb = null;
+let listening = false, rec = null, interim = '', zoom = 60, cursor = 0;
+let feats = [], levels = [], events = [], cur = null, lines = [], speakers = [], uid = 0, floorDb = null;
+let playing = false, psrc = null, playFrom = 0, playCtxStart = 0;
+const tctx = $('tl').getContext('2d');
+
+const setStatus = t => { $('status').textContent = t; };
+const fmt = t => { t = Math.max(0, t); return `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`; };
+
+/* ---------- capture ---------- */
+async function startAudio() {
+  stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+  });
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    proc = ctx.createScriptProcessor(4096, 1, 1);
+    mute = ctx.createGain(); mute.gain.value = 0;
+    proc.connect(mute); mute.connect(ctx.destination);
+    proc.onaudioprocess = e => pushAudio(e.inputBuffer.getChannelData(0));
+    an = ctx.createAnalyser(); an.fftSize = 2048; an.connect(mute);
+    anBuf = new Float32Array(BINS);
+    prevDb = new Float32Array(BINS).fill(-140);
+  }
+  await ctx.resume();
+  if (srcNode) srcNode.disconnect();
+  srcNode = ctx.createMediaStreamSource(stream);
+  srcNode.connect(proc);
+  srcNode.connect(an);
+}
+
+// Decimates the capture to 16 kHz and writes it into the ring. Time stops while not listening.
+function pushAudio(d) {
+  if (!listening) return;
+  const step = ctx.sampleRate / SR16;
+  let pos = acc;
+  while (pos < d.length) { ring[total % CAP] = d[pos | 0]; total++; pos += step; }
+  acc = pos - d.length;
+}
+
+function slice(t0, t1) {
+  const a = Math.max(Math.floor(t0 * SR16), total - CAP, 0), b = Math.min(Math.floor(t1 * SR16), total);
+  if (b <= a) return new Float32Array(0);
+  const out = new Float32Array(b - a);
+  for (let i = a; i < b; i++) out[i - a] = ring[i % CAP];
+  return out;
+}
+
+/* ---------- sound recognition over time ---------- */
+function spectrum() {
+  an.getFloatFrequencyData(anBuf);
+  const bin = ctx.sampleRate / 2048;
+  let S = 0, B = 0, nB = 0, Lo = 0, Sf = 0, nf = 0, num = 0, dsum = 0, flux = 0;
+  for (let i = 1; i < BINS; i++) {
+    const d = Math.max(anBuf[i], -140), f = i * bin, p = Math.pow(10, d / 10);
+    S += p; num += f * p;
+    if (f >= 200 && f <= 4000) { B += p; nB++; }
+    if (f < 200) Lo += p;
+    if (f >= 50 && f <= 8000) { dsum += d; Sf += p; nf++; }
+    if (i < 200) flux += Math.max(0, d - prevDb[i]);
+    prevDb[i] = d;
+  }
+  return { S, B, nB: Math.max(nB, 1), cen: num / (S + 1e-20),
+    flat: Math.pow(10, dsum / nf / 10) / (Sf / nf + 1e-20), flux: flux / 200, low: Lo / (S + 1e-20) };
+}
+
+// Level dips of at least 4 dB per second in the speech band over the last 1.6 s.
+function cycleRate(now) {
+  const fs = feats.filter(f => now - f.t < 1.6);
+  if (fs.length < 10) return 0;
+  let cycles = 0, dir = 0, hi = fs[0].db, lo = fs[0].db;
+  for (const f of fs) {
+    const d = f.db;
+    if (d > hi) hi = d;
+    if (d < lo) lo = d;
+    if (dir >= 0 && hi - d >= 4) { if (dir === 1) cycles++; dir = -1; hi = lo = d; }
+    else if (dir <= 0 && d - lo >= 4) { if (dir === -1) cycles++; dir = 1; hi = lo = d; }
+  }
+  return cycles / 1.6;
+}
+
+// Rule-based sound type. Speech is labelled by the transcript, so voice is not drawn as a sound.
+function classify(now, cyc) {
+  const avg = (k, s) => {
+    let v = 0, n = 0;
+    for (const f of feats) if (now - f.t < s) { v += f[k]; n++; }
+    return n ? v / n : 0;
+  };
+  const cen = avg('cen', 0.4), flat = avg('flat', 0.4), low = avg('low', 0.4), dom = avg('dom', 0.4);
+  const flux = avg('flux', 0.3), base = avg('flux', 2) + 1e-6;
+  if (cyc < 2 && flux > 3 * base && flux > 0.8) return 'impact';
+  if (cyc >= 2 && cyc <= 8 && cen > 250 && cen < 3000 && flat < 0.35 && dom > 0.2) return 'voice';
+  if (low > 0.6) return 'rumble';
+  if (flat < 0.15 && cyc < 2) return 'tone';
+  if (flat >= 0.35 && cyc < 2) return 'noise';
+  return 'sound';
+}
+
+function closeSeg() {
+  if (cur && cur.t1 - cur.t0 >= 0.15) events.push(cur);
+  cur = null;
+}
+
+function analyzeTick() {
+  if (!listening || !ctx) return;
+  const now = T(), A = spectrum();
+  const db = 10 * Math.log10(A.B / A.nB + 1e-12);
+  if (floorDb === null) floorDb = db;
+  floorDb = db < floorDb ? floorDb * 0.9 + db * 0.1 : floorDb + (db - floorDb) * 0.001;
+  const excess = db - floorDb;
+  feats.push({ t: now, db, dom: A.B / (A.S + 1e-12), cen: A.cen, flat: A.flat, flux: A.flux, low: A.low });
+  while (feats.length && now - feats[0].t > 2) feats.shift();
+  levels.push({ t: now, db });
+  while (levels.length && now - levels[0].t > BUF_SEC) levels.shift();
+  while (events.length && now - events[0].t1 > BUF_SEC) events.shift();
+  const kind = excess >= 6 && db > -80 ? classify(now, cycleRate(now)) : null;
+  if (kind && kind !== 'voice') {
+    if (cur && cur.kind === kind && now - cur.t1 < 0.3) cur.t1 = now;
+    else { closeSeg(); cur = { kind, t0: now, t1: now }; }
+  } else if (cur && now - cur.t1 >= 0.3) closeSeg();
+}
+setInterval(analyzeTick, 50);
+
+/* ---------- finding words in the audio ---------- */
+function locate(endT) {
+  const base = Math.max(endT - 10, bufStart()), x = slice(base, endT), fr = Math.round(SR16 * 0.02);
+  const db = [];
+  for (let i = 0; i + fr <= x.length; i += fr) {
+    let s = 0;
+    for (let j = i; j < i + fr; j++) s += x[j] * x[j];
+    db.push(10 * Math.log10(s / fr + 1e-12));
+  }
+  if (db.length < 10) return null;
+  const sorted = [...db].sort((a, b) => a - b);
+  const thr = sorted[Math.floor(sorted.length * 0.2)] + 12;
+  let end = db.length - 1;
+  while (end > 0 && db[end] < thr) end--;
+  let start = end, gap = 0;
+  for (let i = end; i >= 0; i--) {
+    if (db[i] >= thr) { start = i; gap = 0; }
+    else if (++gap > 30) break;
+  }
+  return { base, db, t0: base + start * 0.02, t1: base + (end + 1) * 0.02 };
+}
+
+function snap(reg, t) {
+  const c = Math.round((t - reg.base) / 0.02);
+  let best = c, bv = Infinity;
+  for (let i = c - 6; i <= c + 6; i++) {
+    const v = reg.db[i];
+    if (v !== undefined && v < bv) { bv = v; best = i; }
+  }
+  return reg.base + best * 0.02;
+}
+
+function splitWords(reg, words) {
+  const total_ = reg.t1 - reg.t0, lens = words.map(w => w.length + 1);
+  const sum = lens.reduce((a, b) => a + b, 0);
+  const cuts = [reg.t0];
+  let acc_ = 0;
+  for (let i = 0; i < words.length - 1; i++) { acc_ += lens[i]; cuts.push(snap(reg, reg.t0 + total_ * acc_ / sum)); }
+  cuts.push(reg.t1);
+  return words.map((w, i) => ({ w, s: cuts[i], e: cuts[i + 1], ok: true }));
+}
+
+/* ---------- clean-up: rumble filter, gate, optional trim ---------- */
+function clean(x, trim) {
+  const sr = SR16, y = new Float32Array(x.length);
+  const rc = 1 / (2 * Math.PI * 100), a = rc / (rc + 1 / sr);
+  let px = 0, py = 0;
+  for (let i = 0; i < x.length; i++) { const v = a * (py + x[i] - px); px = x[i]; py = v; y[i] = v; }
+  const fr = Math.round(sr * 0.01), g = [];
+  for (let i = 0; i + fr <= y.length; i += fr) {
+    let s = 0;
+    for (let j = i; j < i + fr; j++) s += y[j] * y[j];
+    g.push(10 * Math.log10(s / fr + 1e-12));
+  }
+  if (g.length < 4) return y;
+  const sorted = [...g].sort((p, q) => p - q);
+  const floor = sorted[Math.floor(sorted.length * 0.2)], peak = sorted[sorted.length - 1];
+  const gate = Math.max(floor + 6, peak - 35);
+  for (let k = 0; k < g.length; k++) {
+    if (g[k] > gate) continue;
+    for (let j = k * fr; j < (k + 1) * fr; j++) y[j] *= 0.1;
+  }
+  return trim ? trimToSpeech(y, gate) : y;
+}
+
+function trimToSpeech(y, gate) {
+  const fr = Math.round(SR16 * 0.01), pad = Math.round(SR16 * 0.04);
+  let first = -1, last = -1;
+  for (let i = 0; i + fr <= y.length; i += fr) {
+    let s = 0;
+    for (let j = i; j < i + fr; j++) s += y[j] * y[j];
+    if (10 * Math.log10(s / fr + 1e-12) > gate) { if (first < 0) first = i; last = i + fr; }
+  }
+  if (first < 0) return y;
+  return y.subarray(Math.max(0, first - pad), Math.min(y.length, last + pad));
+}
+
+/* ---------- speaker matching ---------- */
+function gz(x, i, n, f, sr) {
+  const c = 2 * Math.cos(2 * Math.PI * f / sr);
+  let s1 = 0, s2 = 0;
+  for (let j = 0; j < n; j++) { const s = x[i + j] + c * s1 - s2; s2 = s1; s1 = s; }
+  return s1 * s1 + s2 * s2 - c * s1 * s2;
+}
+
+function features(x) {
+  const sr = SR16, fr = Math.round(sr * 0.04);
+  const minL = Math.floor(sr / 400), maxL = Math.ceil(sr / 75);
+  const step = Math.max(fr, Math.floor(x.length / 40));
+  const f0s = [], bandSum = new Array(BANDS.length).fill(0);
+  let frames = 0;
+  for (let i = 0; i + fr <= x.length; i += step) {
+    let e = 0;
+    for (let j = i; j < i + fr; j++) e += x[j] * x[j];
+    if (e / fr < 1e-6) continue;
+    frames++;
+    for (let k = 0; k < BANDS.length; k++) bandSum[k] += Math.log(gz(x, i, fr, BANDS[k], sr) + 1e-12);
+    if (i + fr + maxL >= x.length) continue;
+    let best = 0, bl = 0;
+    for (let L = minL; L <= maxL; L++) {
+      let num = 0, d1 = 0, d2 = 0;
+      for (let j = 0; j < fr; j++) { const a = x[i + j], b = x[i + j + L]; num += a * b; d1 += a * a; d2 += b * b; }
+      const r = num / Math.sqrt(d1 * d2 + 1e-12);
+      if (r > best) { best = r; bl = L; }
+    }
+    if (best > 0.5) f0s.push(sr / bl);
+  }
+  if (!frames) return null;
+  const b = bandSum.map(v => v / frames), m = b.reduce((a, v) => a + v, 0) / b.length;
+  let f0 = null, lf = null;
+  if (f0s.length >= 3) { f0s.sort((p, q) => p - q); f0 = f0s[Math.floor(f0s.length / 2)]; lf = Math.log(f0); }
+  return { lf, bands: b.map(v => v - m) };
+}
+
+function dist(a, b) {
+  let d = 0;
+  if (a.lf !== null && b.lf !== null) d += 4 * Math.abs(a.lf - b.lf);
+  let s = 0;
+  for (let i = 0; i < a.bands.length; i++) s += (a.bands[i] - b.bands[i]) ** 2;
+  return d + Math.sqrt(s / a.bands.length);
+}
+
+function assign(f) {
+  let best = null, bd = Infinity;
+  for (const s of speakers) { const d = dist(f, s.p); if (d < bd) { bd = d; best = s; } }
+  if (best && bd < Number($('thr').value)) {
+    best.n++;
+    const k = 1 / best.n;
+    if (f.lf !== null) best.p.lf = best.p.lf === null ? f.lf : best.p.lf + (f.lf - best.p.lf) * k;
+    best.p.bands = best.p.bands.map((v, i) => v + (f.bands[i] - v) * k);
+    return best;
+  }
+  const id = speakers.length;
+  const s = { name: `Speaker ${String.fromCharCode(65 + (id % 26))}`, color: SPK_COL[id % SPK_COL.length],
+    n: 1, p: { lf: f.lf, bands: f.bands.slice() } };
+  speakers.push(s);
+  return s;
+}
+
+/* ---------- transcript lines ---------- */
+function onFinal(text, now) {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (!words.length) return;
+  const reg = locate(now - 0.1);
+  let f = null, wordsT = words.map(w => ({ w, s: 0, e: 0, ok: false }));
+  if (reg && reg.t1 - reg.t0 > 0.15) {
+    f = features(slice(reg.t0, reg.t1));
+    wordsT = splitWords(reg, words);
+  }
+  const sp = f ? assign(f) : null;
+  lines.push({ id: ++uid, t0: reg ? reg.t0 : now, t1: reg ? reg.t1 : now, text, words: wordsT, sp, ok: !!reg && !!f });
+  renderItems(); renderSpeakers();
+}
+
+/* ---------- playback ---------- */
+function pos() { return playing ? playFrom + (ctx.currentTime - playCtxStart) : cursor; }
+
+function stopPlayback() {
+  if (psrc) {
+    const s = psrc; psrc = null; s.onended = null;
+    try { s.stop(); } catch (e) { /* already stopped */ }
+    if (playing) cursor = pos();
+  }
+  playing = false;
+}
+
+function playFromTime(t) {
+  stopPlayback();
+  if (!ctx) { setStatus('Start listening once to record audio.'); return; }
+  const now = T(), a = clamp(t, bufStart(), now);
+  const x = slice(a, now);
+  if (!x.length) { setStatus('Nothing recorded yet.'); return; }
+  const y = $('clean').checked ? clean(x, false) : x;
+  const buf = ctx.createBuffer(1, y.length, SR16);
+  buf.copyToChannel(y, 0);
+  const src = ctx.createBufferSource();
+  src.buffer = buf; src.connect(ctx.destination);
+  src.onended = () => { if (psrc === src) { psrc = null; playing = false; cursor = a + buf.duration; } };
+  psrc = src; playFrom = a; cursor = a;
+  ctx.resume().then(() => {
+    if (psrc !== src) return;
+    playCtxStart = ctx.currentTime;
+    playing = true;
+    src.start();
+  });
+}
+
+function playRange(a, b) {
+  if (!ctx) return;
+  stopPlayback();
+  const x = clean(slice(a - 0.05, b + 0.05), true);
+  if (!x.length) { setStatus('That audio has already left the 10-minute buffer.'); return; }
+  const buf = ctx.createBuffer(1, x.length, SR16);
+  buf.copyToChannel(x, 0);
+  const src = ctx.createBufferSource();
+  src.buffer = buf; src.connect(ctx.destination);
+  ctx.resume().then(() => src.start());
+}
+
+/* ---------- timeline drawing ---------- */
+function viewRange(now) {
+  const ve = Math.max(now, 1);
+  const vs = Math.max(bufStart(), ve - zoom);
+  return [vs, Math.max(ve, vs + 1)];
+}
+
+function rr(c, x, y, w, h) {
+  if (c.roundRect) c.roundRect(x, y, w, h, 8); else c.rect(x, y, w, h);
+}
+
+function niceStep(x) {
+  for (const s of [1, 2, 5, 10, 15, 30, 60, 120, 300]) if (s >= x) return s;
+  return 600;
+}
+
+function drawTimeline(now) {
+  const cv = $('tl'), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const W = r.width, H = r.height;
+  if (!W) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  }
+  const c = tctx;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, W, H);
+  const [vs, ve] = viewRange(now), span = ve - vs, X = t => (t - vs) / span * W;
+  const ink = DARK ? '255,255,255' : '20,20,30';
+  const lvl = [6, H * 0.44], spk = [H * 0.5, H * 0.66], snd = [H * 0.7, H * 0.86];
+
+  c.fillStyle = `rgba(${ink},0.4)`;
+  const bw = Math.max(1, W / span * 0.05);
+  for (const p of levels) {
+    if (p.t < vs || p.t > ve) continue;
+    const h = clamp((p.db + 95) / 65, 0, 1) * (lvl[1] - lvl[0]);
+    c.fillRect(X(p.t), lvl[1] - h, bw, h);
+  }
+
+  c.font = '600 14px -apple-system, system-ui, sans-serif';
+  c.fillStyle = `rgba(${ink},0.6)`;
+  c.fillText('Level', 10, lvl[0] + 14);
+  c.fillText('Speech', 10, spk[0] + 14);
+  c.fillText('Sounds', 10, snd[0] + 14);
+
+  for (const L of lines) {
+    if (L.t1 < vs || L.t0 > ve) continue;
+    const x0 = X(L.t0), x1 = Math.max(X(L.t1), x0 + 4);
+    c.globalAlpha = 0.9;
+    c.fillStyle = L.sp ? L.sp.color : '#8e8e93';
+    c.beginPath(); rr(c, x0, spk[0] + 6, x1 - x0, spk[1] - spk[0] - 12); c.fill();
+  }
+
+  const soundsNow = cur ? events.concat([cur]) : events;
+  for (const E of soundsNow) {
+    if (E.t1 < vs || E.t0 > ve) continue;
+    const x0 = X(E.t0), x1 = Math.max(X(E.t1), x0 + 4);
+    c.globalAlpha = 0.9;
+    c.fillStyle = KIND_COL[E.kind] || KIND_COL.sound;
+    c.beginPath(); rr(c, x0, snd[0] + 6, x1 - x0, snd[1] - snd[0] - 12); c.fill();
+    if (x1 - x0 > 46) {
+      c.globalAlpha = 1;
+      c.fillStyle = '#fff';
+      c.font = '600 13px -apple-system, system-ui, sans-serif';
+      c.fillText(KIND_LABEL[E.kind] || 'Sound', x0 + 6, snd[0] + 22);
+    }
+  }
+  c.globalAlpha = 1;
+
+  const px = X(clamp(pos(), vs, ve));
+  c.fillStyle = DARK ? '#64d2ff' : '#0a84ff';
+  c.fillRect(px - 1.5, 0, 3, H - 22);
+
+  const step = niceStep(span / 6);
+  c.font = '13px -apple-system, system-ui, sans-serif';
+  c.fillStyle = `rgba(${ink},0.6)`;
+  for (let t = Math.ceil(vs / step) * step; t <= ve; t += step) c.fillText(fmt(t), X(t) + 3, H - 6);
+}
+
+function seekFromEvent(e) {
+  const cv = $('tl'), r = cv.getBoundingClientRect(), now = T();
+  const [vs, ve] = viewRange(now);
+  cursor = clamp(vs + (e.clientX - r.left) / r.width * (ve - vs), bufStart(), now);
+}
+
+/* ---------- rendering the timeline list ---------- */
+function renderItems() {
+  const box = $('items');
+  box.textContent = '';
+  const items = [
+    ...lines.map(L => ({ t: L.t0, L })),
+    ...events.map(E => ({ t: E.t0, E }))
+  ].sort((a, b) => a.t - b.t);
+  if (!items.length) {
+    const p = document.createElement('p'); p.className = 'empty';
+    p.textContent = 'Nothing yet. Start listening and talk, or make a sound.';
+    box.appendChild(p);
+    return;
+  }
+  for (const it of items) {
+    const row = document.createElement('div');
+    row.className = 'item';
+    const t = document.createElement('div'); t.className = 't'; t.textContent = fmt(it.t);
+    const body = document.createElement('div');
+    if (it.L) {
+      const L = it.L;
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = L.sp ? L.sp.name : 'Unknown';
+      chip.style.background = L.sp ? L.sp.color : '#8e8e93';
+      const p = document.createElement('p'); p.className = 'text';
+      L.words.forEach((w, i) => {
+        if (i) p.appendChild(document.createTextNode(' '));
+        const b = document.createElement('button');
+        b.className = 'word'; b.textContent = w.w; b.disabled = !w.ok;
+        b.title = w.ok ? 'Play this word' : 'No audio for this line';
+        b.onclick = () => playRange(w.s, w.e);
+        p.appendChild(b);
+      });
+      const play = document.createElement('button');
+      play.className = 'pill'; play.style.marginTop = '10px'; play.style.fontSize = '.95rem';
+      play.textContent = 'Play line'; play.disabled = !L.ok;
+      play.onclick = () => playRange(L.t0, L.t1);
+      body.append(chip, p, play);
+    } else {
+      const E = it.E;
+      const s = document.createElement('div'); s.className = 'snd';
+      const dot = document.createElement('span'); dot.className = 'dot';
+      dot.style.background = KIND_COL[E.kind] || KIND_COL.sound;
+      const name = document.createElement('span');
+      name.textContent = `${KIND_LABEL[E.kind] || 'Sound'} · ${(E.t1 - E.t0).toFixed(1)} s`;
+      const play = document.createElement('button');
+      play.className = 'pill'; play.style.marginLeft = 'auto'; play.style.fontSize = '.95rem';
+      play.textContent = 'Play';
+      play.onclick = () => playRange(E.t0, E.t1);
+      s.append(dot, name, play);
+      body.appendChild(s);
+    }
+    row.append(t, body);
+    box.appendChild(row);
+  }
+  box.lastElementChild.scrollIntoView({ block: 'nearest' });
+}
+
+function renderSpeakers() {
+  const box = $('speakers');
+  box.textContent = '';
+  if (!speakers.length) {
+    const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'No speakers yet.';
+    box.appendChild(p);
+    return;
+  }
+  for (const s of speakers) {
+    const row = document.createElement('div'); row.className = 'spk';
+    const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = s.color;
+    const input = document.createElement('input');
+    input.value = s.name; input.maxLength = 40; input.setAttribute('aria-label', 'Speaker name');
+    input.onchange = () => { s.name = input.value.trim() || s.name; renderItems(); };
+    const n = document.createElement('span'); n.className = 'small';
+    n.textContent = `${s.n} line${s.n === 1 ? '' : 's'}`;
+    row.append(dot, input, n);
+    box.appendChild(row);
+  }
+}
+
+/* ---------- controls ---------- */
+function updateToggle() {
+  const b = $('toggle');
+  b.textContent = listening ? 'Stop listening' : 'Start listening';
+  b.classList.toggle('primary', !listening);
+  b.classList.toggle('stop', listening);
+}
+
+async function start() {
+  if (!SR) { setStatus('This browser has no speech recognition. Chrome or Edge work best.'); return; }
+  stopPlayback();
+  try { await startAudio(); }
+  catch (e) { setStatus('Microphone access was blocked. Allow it for this page and try again.'); return; }
+  rec = new SR();
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.lang = navigator.language || 'en-US';
+  rec.onresult = e => {
+    const now = T();
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) { interim = ''; onFinal(r[0].transcript.trim(), now); }
+      else interim = r[0].transcript;
+    }
+    setStatus(interim ? `Hearing: ${interim}` : 'Listening.');
+  };
+  rec.onend = () => { if (listening) { try { rec.start(); } catch (e) { /* already restarting */ } } };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      listening = false; updateToggle();
+      setStatus('Speech recognition was blocked. Allow it for this site and try again.');
+    } else if (e.error !== 'no-speech') {
+      setStatus(`Recognition paused (${e.error}). It restarts automatically.`);
+    }
+  };
+  listening = true;
+  rec.start();
+  updateToggle();
+  setStatus('Listening.');
+}
+
+function stop() {
+  listening = false;
+  if (rec) { try { rec.stop(); } catch (e) { /* already stopped */ } }
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; interim = '';
+  closeSeg();
+  cursor = T();
+  updateToggle();
+  setStatus('Stopped. You can still play back and tap anything in the last 10 minutes.');
+}
+
+function clearAll() {
+  if (listening) stop();
+  stopPlayback();
+  total = 0; acc = 0; feats = []; levels = []; events = []; cur = null;
+  lines = []; speakers = []; cursor = 0; floorDb = null;
+  renderItems(); renderSpeakers();
+  setStatus('Cleared. Audio and speakers from this session are gone.');
+}
+
+function copyAll() {
+  const rows = [
+    ...lines.map(L => ({ t: L.t0, s: `${fmt(L.t0)}  ${L.sp ? L.sp.name : 'Unknown'}: ${L.text}` })),
+    ...events.map(E => ({ t: E.t0, s: `${fmt(E.t0)}  [${KIND_LABEL[E.kind] || 'Sound'}]` }))
+  ].sort((a, b) => a.t - b.t);
+  if (!rows.length) { setStatus('Nothing to copy yet.'); return; }
+  navigator.clipboard.writeText(rows.map(r => r.s).join('\n'))
+    .then(() => setStatus('Timeline copied.'))
+    .catch(() => setStatus('Copying is blocked here. Select the text and copy it instead.'));
+}
+
+// Playback time, the timeline, and the transport readout, redrawn every frame.
+function frame() {
+  const now = T();
+  if (listening && !playing) cursor = now;
+  drawTimeline(now);
+  $('time').textContent = `${fmt(pos())} / ${fmt(now)}`;
+  $('play').textContent = playing ? 'Pause' : 'Play';
+  requestAnimationFrame(frame);
+}
+
+$('toggle').addEventListener('click', () => (listening ? stop() : start()));
+$('play').addEventListener('click', () => (playing ? stopPlayback() : playFromTime(cursor)));
+$('copy').addEventListener('click', copyAll);
+$('clear').addEventListener('click', clearAll);
+document.querySelectorAll('#zoom button').forEach(b => b.addEventListener('click', () => {
+  zoom = Number(b.dataset.z);
+  document.querySelectorAll('#zoom button').forEach(x => x.classList.toggle('on', x === b));
+}));
+const cv = $('tl');
+let dragging = false;
+cv.addEventListener('pointerdown', e => { dragging = true; cv.setPointerCapture(e.pointerId); stopPlayback(); seekFromEvent(e); });
+cv.addEventListener('pointermove', e => { if (dragging) seekFromEvent(e); });
+cv.addEventListener('pointerup', () => { dragging = false; playFromTime(cursor); });
+
+renderItems(); renderSpeakers(); updateToggle();
+if (!SR) setStatus('This browser has no speech recognition. Chrome or Edge work best.');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
