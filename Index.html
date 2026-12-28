@@ -4,36 +4,41 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Conversation</title>
-<meta name="description" content="Conversation timeline with voice recognition, speaker labels, replay of any moment from the last 10 minutes, and a live audio visualizer.">
-<meta name="theme-color" content="#0a84ff">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Conversation">
-<meta name="claude:search" content="Conversation web app in the browser with a full-screen audio visualizer and a liquid glass design. Recognizes speech with speaker labels, detects quiet voices, and plays back any moment from the last 10 minutes with noise reduction and a boost for quiet voices. Installable. Recognition uses the browser's speech service.">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="claude:search" content="Conversation recorder and timeline in the browser with a liquid glass design. Shows speech with speaker labels, plays back any moment from the last 10 minutes, composes sentences from recorded words, and can reduce background noise on playback. Recognition uses the browser's speech service.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%99%3C/text%3E%3C/svg%3E">
 <style>
 :root{ box-sizing:border-box; color-scheme:light dark;
   padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
 *,*::before,*::after{box-sizing:border-box}
-body{margin:0;min-height:100vh;min-height:100dvh;background:#e9eef8;color:#1c1c1e;
-  font:19px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-@media (prefers-color-scheme:dark){body{background:#0a0d14;color:#f5f5f7}}
-#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;display:block}
-.wrap{position:relative;z-index:1;max-width:780px;margin:0 auto;padding:28px 18px 80px;display:grid;gap:18px}
+body{margin:0;min-height:100vh;font:19px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;
+  color:#1c1c1e;-webkit-font-smoothing:antialiased;background-attachment:fixed;
+  background:
+    radial-gradient(900px 620px at 0% -10%, #b9dcff 0%, transparent 60%),
+    radial-gradient(820px 620px at 100% 12%, #ffcbe6 0%, transparent 60%),
+    radial-gradient(920px 720px at 60% 115%, #c8ffe0 0%, transparent 60%),
+    #e9eef8}
+@media (prefers-color-scheme:dark){
+  body{color:#f5f5f7;background:
+    radial-gradient(900px 620px at 0% -10%, #22477f 0%, transparent 60%),
+    radial-gradient(820px 620px at 100% 12%, #53225a 0%, transparent 60%),
+    radial-gradient(920px 720px at 60% 115%, #1e5346 0%, transparent 60%),
+    #0a0d14}
+}
+.wrap{max-width:780px;margin:0 auto;padding:28px 18px 72px;display:grid;gap:18px}
 h1{font-size:2.3rem;font-weight:750;letter-spacing:-.02em;margin:0;line-height:1.1}
 h2{font-size:1.35rem;font-weight:650;margin:0 0 12px}
-.sub{margin:6px 0 0;opacity:.75;font-size:1.1rem}
+.sub{margin:6px 0 0;opacity:.7;font-size:1.1rem}
 .glass{position:relative;isolation:isolate;border-radius:30px;padding:22px;
-  background:linear-gradient(145deg,rgba(255,255,255,.62),rgba(255,255,255,.18));
+  background:linear-gradient(145deg,rgba(255,255,255,.66),rgba(255,255,255,.2));
   -webkit-backdrop-filter:blur(30px) saturate(190%);backdrop-filter:blur(30px) saturate(190%);
   border:1px solid rgba(255,255,255,.65);
-  box-shadow:0 18px 50px rgba(30,60,120,.18),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.3)}
+  box-shadow:0 18px 50px rgba(30,60,120,.16),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.3)}
 .glass::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
   background:linear-gradient(180deg,rgba(255,255,255,.35),transparent 42%)}
 @media (prefers-color-scheme:dark){
-  .glass{background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(255,255,255,.04));
-    border-color:rgba(255,255,255,.18);box-shadow:0 18px 50px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.18)}
+  .glass{background:linear-gradient(145deg,rgba(255,255,255,.15),rgba(255,255,255,.04));
+    border-color:rgba(255,255,255,.18);
+    box-shadow:0 18px 50px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.18)}
 }
 .pill{font:inherit;font-weight:620;font-size:1.05rem;padding:12px 22px;border-radius:999px;cursor:pointer;color:inherit;
   border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.6);
@@ -46,45 +51,45 @@ h2{font-size:1.35rem;font-weight:650;margin:0 0 12px}
 .pill.stop{background:linear-gradient(#ff6d63,#ff453a);color:#fff;border-color:transparent;
   box-shadow:0 12px 28px rgba(255,69,58,.35),inset 0 1px 0 rgba(255,255,255,.5)}
 .pill.big{width:100%;font-size:1.3rem;padding:20px}
-.pill.small{font-size:.95rem;padding:7px 14px}
 @media (prefers-color-scheme:dark){.pill{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}}
 .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .sp{flex:1}
-.time{font-variant-numeric:tabular-nums;font-size:1.05rem;opacity:.8}
-.seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:rgba(120,120,128,.18)}
+.time{font-variant-numeric:tabular-nums;font-size:1.05rem;opacity:.75}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:rgba(120,120,128,.16)}
 .seg button{font:inherit;font-size:1rem;border:0;background:transparent;color:inherit;padding:7px 14px;border-radius:999px;cursor:pointer}
 .seg button.on{background:#fff;color:#1c1c1e;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 @media (prefers-color-scheme:dark){.seg button.on{background:rgba(255,255,255,.22);color:#fff}}
-#tl{display:block;width:100%;height:240px;border-radius:20px;background:rgba(255,255,255,.25);touch-action:none;cursor:pointer}
-@media (prefers-color-scheme:dark){#tl{background:rgba(0,0,0,.28)}}
-.check{display:flex;align-items:center;gap:10px;font-size:1.02rem;opacity:.9}
-.checks{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px}
-#status{margin:14px 0 0;opacity:.8;font-size:1.05rem;min-height:2.6em}
+#tl{display:block;width:100%;height:220px;border-radius:20px;background:rgba(255,255,255,.22);touch-action:none;cursor:pointer}
+@media (prefers-color-scheme:dark){#tl{background:rgba(0,0,0,.25)}}
+.check{display:flex;align-items:center;gap:10px;font-size:1.02rem;opacity:.85;margin-top:12px}
+#status{margin:14px 0 0;opacity:.75;font-size:1.05rem;min-height:2.6em}
 .items{display:grid;gap:12px}
 .item{display:grid;grid-template-columns:auto 1fr;gap:14px;padding:16px 18px;border-radius:22px;
-  background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.55)}
-@media (prefers-color-scheme:dark){.item{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.12)}}
-.t{font-variant-numeric:tabular-nums;font-size:1rem;opacity:.65;padding-top:6px;min-width:48px}
+  background:rgba(255,255,255,.42);border:1px solid rgba(255,255,255,.55)}
+@media (prefers-color-scheme:dark){.item{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12)}}
+.t{font-variant-numeric:tabular-nums;font-size:1rem;opacity:.6;padding-top:6px;min-width:48px}
 .chip{display:inline-block;font-size:.92rem;font-weight:650;color:#fff;padding:3px 12px;border-radius:999px;margin-bottom:8px}
 .text{margin:0;font-size:1.45rem;line-height:1.5}
 .word{font:inherit;font-size:inherit;color:inherit;background:none;border:0;border-radius:8px;padding:2px 3px;cursor:pointer}
 .word:hover:not(:disabled){background:rgba(120,120,128,.2)}
 .word:disabled{cursor:default;opacity:.7}
-.voice{display:flex;align-items:center;gap:12px;font-size:1.1rem;font-weight:580}
 .dot{width:12px;height:12px;border-radius:50%;flex:none}
-.small{font-size:.95rem;opacity:.72}
-.empty{opacity:.7;text-align:center;padding:26px 0;margin:0}
+.small{font-size:.95rem;opacity:.7}
+.empty{opacity:.65;text-align:center;padding:26px 0;margin:0}
 details summary{cursor:pointer;font-size:1.35rem;font-weight:650}
 details > *:not(summary){margin-top:14px}
 .spk{display:flex;align-items:center;gap:12px;margin:8px 0}
-.spk input{font:inherit;flex:1;min-width:0;padding:8px 12px;border-radius:12px;border:1px solid rgba(120,120,128,.3);background:rgba(255,255,255,.5);color:inherit}
-@media (prefers-color-scheme:dark){.spk input{background:rgba(255,255,255,.08)}}
-.hint{margin:0;opacity:.75;font-size:1rem}
+.spk input,.field{font:inherit;flex:1;min-width:0;padding:10px 14px;border-radius:14px;border:1px solid rgba(120,120,128,.3);background:rgba(255,255,255,.5);color:inherit}
+select.field{flex:0 0 auto;min-width:160px;cursor:pointer}
+@media (prefers-color-scheme:dark){.spk input,.field{background:rgba(255,255,255,.08)}}
+.hint{margin:0;opacity:.7;font-size:1rem}
+.seq-preview{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;min-height:1.5em}
+.seq-chip{font:inherit;font-size:1rem;font-weight:600;padding:5px 12px;border-radius:999px;border:1px solid transparent;cursor:pointer;color:#fff}
+.seq-chip.miss{background:rgba(120,120,128,.22);color:inherit;opacity:.6;text-decoration:line-through;cursor:default}
 :focus-visible{outline:3px solid #0a84ff;outline-offset:2px}
 </style>
 </head>
 <body>
-<canvas id="bg" aria-hidden="true"></canvas>
 <main class="wrap">
   <header>
     <h1>Conversation</h1>
@@ -108,11 +113,21 @@ details > *:not(summary){margin-top:14px}
         <button data-z="600">All</button>
       </div>
     </div>
-    <canvas id="tl" aria-label="Timeline. Tap or drag to choose a moment and play from there."></canvas>
-    <div class="checks">
-      <label class="check"><input type="checkbox" id="clean" checked> Reduce background noise</label>
-      <label class="check"><input type="checkbox" id="boost" checked> Boost quiet voices</label>
+    <canvas id="tl" aria-label="Conversation timeline. Tap or drag to choose a moment and play from there."></canvas>
+    <label class="check"><input type="checkbox" id="clean" checked> Reduce background noise on playback</label>
+  </section>
+
+  <section class="glass">
+    <h2>Compose sentence</h2>
+    <div class="bar">
+      <input id="seqText" class="field" type="text" placeholder="Type a sentence using recorded words..." aria-label="Sentence to play">
+      <select id="seqSpeaker" class="field" aria-label="Choose speaker">
+        <option value="-1">Any speaker</option>
+      </select>
+      <button id="seqPlay" class="pill primary">Play sentence</button>
     </div>
+    <div id="seqPreview" class="seq-preview"></div>
+    <p id="seqStatus" class="hint" style="margin-top:8px">Plays matching words in the order you typed them, pulled from the selected speaker.</p>
   </section>
 
   <section class="glass">
@@ -121,7 +136,7 @@ details > *:not(summary){margin-top:14px}
   </section>
 
   <details class="glass">
-    <summary>Speakers, install, and settings</summary>
+    <summary>Speakers and settings</summary>
     <div id="speakers"></div>
     <div class="bar">
       <label class="check" style="margin:0">Match threshold
@@ -129,11 +144,10 @@ details > *:not(summary){margin-top:14px}
       </label>
     </div>
     <div class="bar">
-      <button id="copy" class="pill small">Copy timeline</button>
-      <button id="clear" class="pill small">Clear</button>
+      <button id="copy" class="pill">Copy timeline</button>
+      <button id="clear" class="pill">Clear</button>
     </div>
-    <p class="hint"><strong>Install:</strong> on iPhone or iPad, use Share, then Add to Home Screen. In Chrome or Edge, use the install icon in the address bar. Installing needs the page to be served over HTTPS.</p>
-    <p class="hint">Only name people who agreed to be recorded. Speech recognition is done by the browser's speech service, which can receive the audio. Quiet speech may not be transcribed, but it still shows as a voice on the timeline.</p>
+    <p class="hint">Rename a speaker once you know who they are. Only name people who agreed to be recorded. Speech recognition is done by the browser's speech service, which can receive the audio.</p>
   </details>
 </main>
 
@@ -143,52 +157,39 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const SR16 = 16000, BUF_SEC = 600, CAP = BUF_SEC * SR16;
 const BINS = 1024, BANDS = Array.from({ length: 10 }, (_, i) => 150 * Math.pow(5000 / 150, i / 9));
 const SPK_COL = ['#0a84ff', '#30d158', '#ff9f0a', '#bf5af2', '#ff375f', '#64d2ff'];
-const VOICE_COL = '#64d2ff';
 const DARK = matchMedia('(prefers-color-scheme: dark)').matches;
-const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const normWord = w => w.toLowerCase().replace(/[^a-z0-9']+/g, '');
 
-// Audio is stored as 16 kHz mono in a ring buffer, after an anti-aliasing low-pass.
+// Audio is stored as 16 kHz mono in one ring buffer. Time is seconds since the first start.
 const ring = new Float32Array(CAP);
-let total = 0, acc = 0, bq = null;
+let total = 0, acc = 0;
 const T = () => total / SR16;
 const bufStart = () => Math.max(0, (total - CAP) / SR16);
 
-let ctx = null, stream = null, srcNode = null, proc = null, mute = null, an = null, anBuf = null, prevDb = null;
-let listening = false, rec = null, zoom = 60, cursor = 0;
-let feats = [], levels = [], voices = [], curV = null, lines = [], speakers = [], uid = 0, floorDb = null;
+let ctx = null, stream = null, srcNode = null, proc = null, mute = null, an = null, anBuf = null;
+let listening = false, rec = null, interim = '', zoom = 60, cursor = 0;
+let levels = [], lines = [], speakers = [], uid = 0;
 let playing = false, psrc = null, playFrom = 0, playCtxStart = 0;
+let seqToken = 0;
 const tctx = $('tl').getContext('2d');
-const bg = $('bg'), bctx = bg.getContext('2d');
-const sm = { low: 0, mid: 0, high: 0 };
-let fq = null, td = null;
 
 const setStatus = t => { $('status').textContent = t; };
 const fmt = t => { t = Math.max(0, t); return `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`; };
 
 /* ---------- capture ---------- */
-function setupFilter(fs) {
-  // Low-pass at 7 kHz before decimating to 16 kHz, so high frequencies don't fold back into speech.
-  const w = 2 * Math.PI * 7000 / fs, cs = Math.cos(w), al = Math.sin(w) / (2 * 0.707), a0 = 1 + al;
-  bq = { b0: (1 - cs) / 2 / a0, b1: (1 - cs) / a0, b2: (1 - cs) / 2 / a0, a1: -2 * cs / a0, a2: (1 - al) / a0,
-    x1: 0, x2: 0, y1: 0, y2: 0 };
-}
-
 async function startAudio() {
   stream = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, sampleRate: { ideal: 48000 },
-      echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
   });
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
-    setupFilter(ctx.sampleRate);
     proc = ctx.createScriptProcessor(4096, 1, 1);
     mute = ctx.createGain(); mute.gain.value = 0;
     proc.connect(mute); mute.connect(ctx.destination);
     proc.onaudioprocess = e => pushAudio(e.inputBuffer.getChannelData(0));
-    an = ctx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.6; an.connect(mute);
+    an = ctx.createAnalyser(); an.fftSize = 2048; an.connect(mute);
     anBuf = new Float32Array(BINS);
-    prevDb = new Float32Array(BINS).fill(-140);
   }
   await ctx.resume();
   if (srcNode) srcNode.disconnect();
@@ -197,19 +198,13 @@ async function startAudio() {
   srcNode.connect(an);
 }
 
+// Decimates the capture to 16 kHz and writes it into the ring. Time stops while not listening.
 function pushAudio(d) {
   if (!listening) return;
-  const f = bq, out = new Float32Array(d.length);
-  for (let i = 0; i < d.length; i++) {
-    const x = d[i];
-    const y = f.b0 * x + f.b1 * f.x1 + f.b2 * f.x2 - f.a1 * f.y1 - f.a2 * f.y2;
-    f.x2 = f.x1; f.x1 = x; f.y2 = f.y1; f.y1 = y;
-    out[i] = y;
-  }
   const step = ctx.sampleRate / SR16;
   let pos = acc;
-  while (pos < out.length) { ring[total % CAP] = out[pos | 0]; total++; pos += step; }
-  acc = pos - out.length;
+  while (pos < d.length) { ring[total % CAP] = d[pos | 0]; total++; pos += step; }
+  acc = pos - d.length;
 }
 
 function slice(t0, t1) {
@@ -220,77 +215,27 @@ function slice(t0, t1) {
   return out;
 }
 
-/* ---------- voice detection (speech only; other sounds are ignored) ---------- */
-function spectrum() {
+/* ---------- speech-band level meter ---------- */
+function levelTick() {
+  if (!listening || !ctx) return;
   an.getFloatFrequencyData(anBuf);
   const bin = ctx.sampleRate / 2048;
-  let S = 0, B = 0, nB = 0, Lo = 0, Sf = 0, nf = 0, num = 0, dsum = 0;
+  let B = 0, nB = 0;
   for (let i = 1; i < BINS; i++) {
-    const d = Math.max(anBuf[i], -140), f = i * bin, p = Math.pow(10, d / 10);
-    S += p; num += f * p;
-    if (f >= 200 && f <= 4000) { B += p; nB++; }
-    if (f < 200) Lo += p;
-    if (f >= 50 && f <= 8000) { dsum += d; Sf += p; nf++; }
-    prevDb[i] = d;
+    const f = i * bin;
+    if (f >= 200 && f <= 4000) {
+      B += Math.pow(10, Math.max(anBuf[i], -140) / 10);
+      nB++;
+    }
   }
-  return { S, B, nB: Math.max(nB, 1), cen: num / (S + 1e-20),
-    flat: Math.pow(10, dsum / nf / 10) / (Sf / nf + 1e-20), dom: B / (S + 1e-20), low: Lo / (S + 1e-20) };
-}
-
-// Level dips of at least 4 dB per second in the speech band over the last 1.6 s.
-function cycleRate(now) {
-  const fs = feats.filter(f => now - f.t < 1.6);
-  if (fs.length < 10) return 0;
-  let cycles = 0, dir = 0, hi = fs[0].db, lo = fs[0].db;
-  for (const f of fs) {
-    const d = f.db;
-    if (d > hi) hi = d;
-    if (d < lo) lo = d;
-    if (dir >= 0 && hi - d >= 4) { if (dir === 1) cycles++; dir = -1; hi = lo = d; }
-    else if (dir <= 0 && d - lo >= 4) { if (dir === -1) cycles++; dir = 1; hi = lo = d; }
-  }
-  return cycles / 1.6;
-}
-
-// Speech has a syllable-rate rhythm, a voiced spectrum, and most energy in the speech band.
-// The bar is lower when the room is quiet, so soft voices still register.
-function isVoice(now, cyc, quiet) {
-  const avg = (k, s) => {
-    let v = 0, n = 0;
-    for (const f of feats) if (now - f.t < s) { v += f[k]; n++; }
-    return n ? v / n : 0;
-  };
-  const cen = avg('cen', 0.4), flat = avg('flat', 0.4), dom = avg('dom', 0.4);
-  return cyc >= (quiet ? 1.5 : 2) && cyc <= 8.5 && cen > 200 && cen < 3200 &&
-    flat < (quiet ? 0.5 : 0.35) && dom > (quiet ? 0.12 : 0.2);
-}
-
-function closeV() {
-  if (curV && curV.t1 - curV.t0 >= 0.2) voices.push(curV);
-  curV = null;
-}
-
-function analyzeTick() {
-  if (!listening || !ctx) return;
-  const now = T(), A = spectrum();
-  const db = 10 * Math.log10(A.B / A.nB + 1e-12);
-  if (floorDb === null) floorDb = db;
-  floorDb = db < floorDb ? floorDb * 0.9 + db * 0.1 : floorDb + (db - floorDb) * 0.001;
-  const excess = db - floorDb, quiet = excess < 8;
-  feats.push({ t: now, db, cen: A.cen, flat: A.flat, dom: A.dom });
-  while (feats.length && now - feats[0].t > 2) feats.shift();
+  const now = T();
+  const db = 10 * Math.log10(B / Math.max(nB, 1) + 1e-12);
   levels.push({ t: now, db });
   while (levels.length && now - levels[0].t > BUF_SEC) levels.shift();
-  while (voices.length && now - voices[0].t1 > BUF_SEC) voices.shift();
-  const v = excess >= 4 && db > -88 && isVoice(now, cycleRate(now), quiet);
-  if (v) {
-    if (curV && now - curV.t1 < 0.35) curV.t1 = now;
-    else { closeV(); curV = { t0: now, t1: now }; }
-  } else if (curV && now - curV.t1 >= 0.35) closeV();
 }
-setInterval(analyzeTick, 50);
+setInterval(levelTick, 50);
 
-/* ---------- words inside a voice segment ---------- */
+/* ---------- finding words in the audio ---------- */
 function locate(endT) {
   const base = Math.max(endT - 10, bufStart()), x = slice(base, endT), fr = Math.round(SR16 * 0.02);
   const db = [];
@@ -301,7 +246,7 @@ function locate(endT) {
   }
   if (db.length < 10) return null;
   const sorted = [...db].sort((a, b) => a - b);
-  const thr = sorted[Math.floor(sorted.length * 0.2)] + 10;
+  const thr = sorted[Math.floor(sorted.length * 0.2)] + 12;
   let end = db.length - 1;
   while (end > 0 && db[end] < thr) end--;
   let start = end, gap = 0;
@@ -323,17 +268,16 @@ function snap(reg, t) {
 }
 
 function splitWords(reg, words) {
-  const span = reg.t1 - reg.t0, lens = words.map(w => w.length + 1);
+  const total_ = reg.t1 - reg.t0, lens = words.map(w => w.length + 1);
   const sum = lens.reduce((a, b) => a + b, 0);
   const cuts = [reg.t0];
-  let run = 0;
-  for (let i = 0; i < words.length - 1; i++) { run += lens[i]; cuts.push(snap(reg, reg.t0 + span * run / sum)); }
+  let acc_ = 0;
+  for (let i = 0; i < words.length - 1; i++) { acc_ += lens[i]; cuts.push(snap(reg, reg.t0 + total_ * acc_ / sum)); }
   cuts.push(reg.t1);
   return words.map((w, i) => ({ w, s: cuts[i], e: cuts[i + 1], ok: true }));
 }
 
-/* ---------- playback processing ---------- */
-// Rumble filter plus a gate below the room's noise floor, applied to the clip.
+/* ---------- clean-up: rumble filter, gate, optional trim ---------- */
 function clean(x, trim) {
   const sr = SR16, y = new Float32Array(x.length);
   const rc = 1 / (2 * Math.PI * 100), a = rc / (rc + 1 / sr);
@@ -368,26 +312,6 @@ function trimToSpeech(y, gate) {
   return y.subarray(Math.max(0, first - pad), Math.min(y.length, last + pad));
 }
 
-// Lifts quiet speech toward a comfortable level (up to +18 dB), with a soft limiter so peaks don't crackle.
-function boost(y) {
-  let s = 0, n = 0;
-  for (let i = 0; i < y.length; i++) if (Math.abs(y[i]) > 0.002) { s += y[i] * y[i]; n++; }
-  if (!n) return y;
-  const gain = clamp(0.12 / Math.sqrt(s / n), 1, 8);
-  const out = new Float32Array(y.length);
-  for (let i = 0; i < y.length; i++) {
-    const v = y[i] * gain, a = Math.abs(v);
-    out[i] = a < 0.7 ? v : Math.sign(v) * (0.7 + 0.3 * Math.tanh((a - 0.7) / 0.3));
-  }
-  return out;
-}
-
-function prepare(x, trim) {
-  let y = $('clean').checked ? clean(x, trim) : x;
-  if ($('boost').checked) y = boost(y);
-  return y;
-}
-
 /* ---------- speaker matching ---------- */
 function gz(x, i, n, f, sr) {
   const c = 2 * Math.cos(2 * Math.PI * f / sr);
@@ -405,7 +329,7 @@ function features(x) {
   for (let i = 0; i + fr <= x.length; i += step) {
     let e = 0;
     for (let j = i; j < i + fr; j++) e += x[j] * x[j];
-    if (e / fr < 1e-7) continue;
+    if (e / fr < 1e-6) continue;
     frames++;
     for (let k = 0; k < BANDS.length; k++) bandSum[k] += Math.log(gz(x, i, fr, BANDS[k], sr) + 1e-12);
     if (i + fr + maxL >= x.length) continue;
@@ -469,6 +393,7 @@ function onFinal(text, now) {
 function pos() { return playing ? playFrom + (ctx.currentTime - playCtxStart) : cursor; }
 
 function stopPlayback() {
+  seqToken++;
   if (psrc) {
     const s = psrc; psrc = null; s.onended = null;
     try { s.stop(); } catch (e) { /* already stopped */ }
@@ -477,22 +402,18 @@ function stopPlayback() {
   playing = false;
 }
 
-function playBuffer(y, a, onDone) {
-  const buf = ctx.createBuffer(1, y.length, SR16);
-  buf.copyToChannel(y, 0);
-  const src = ctx.createBufferSource();
-  src.buffer = buf; src.connect(ctx.destination);
-  src.onended = () => { if (psrc === src) { psrc = null; playing = false; cursor = a + buf.duration; if (onDone) onDone(); } };
-  return src;
-}
-
 function playFromTime(t) {
   stopPlayback();
   if (!ctx) { setStatus('Start listening once to record audio.'); return; }
   const now = T(), a = clamp(t, bufStart(), now);
   const x = slice(a, now);
   if (!x.length) { setStatus('Nothing recorded yet.'); return; }
-  const src = playBuffer(prepare(x, false), a);
+  const y = $('clean').checked ? clean(x, false) : x;
+  const buf = ctx.createBuffer(1, y.length, SR16);
+  buf.copyToChannel(y, 0);
+  const src = ctx.createBufferSource();
+  src.buffer = buf; src.connect(ctx.destination);
+  src.onended = () => { if (psrc === src) { psrc = null; playing = false; cursor = a + buf.duration; } };
   psrc = src; playFrom = a; cursor = a;
   ctx.resume().then(() => {
     if (psrc !== src) return;
@@ -505,71 +426,97 @@ function playFromTime(t) {
 function playRange(a, b) {
   if (!ctx) return;
   stopPlayback();
-  const x = slice(a - 0.05, b + 0.05);
+  const x = $('clean').checked ? clean(slice(a - 0.05, b + 0.05), true) : slice(a - 0.05, b + 0.05);
   if (!x.length) { setStatus('That audio has already left the 10-minute buffer.'); return; }
-  const src = playBuffer(prepare(x, true), a);
+  const buf = ctx.createBuffer(1, x.length, SR16);
+  buf.copyToChannel(x, 0);
+  const src = ctx.createBufferSource();
+  src.buffer = buf; src.connect(ctx.destination);
   ctx.resume().then(() => src.start());
 }
 
-/* ---------- visualizer behind the whole page ---------- */
-function sizeBg() {
-  bg.width = Math.max(160, Math.round(innerWidth / 5));
-  bg.height = Math.max(120, Math.round(innerHeight / 5));
-}
-addEventListener('resize', sizeBg);
-sizeBg();
+/* ---------- compose & play sentence ---------- */
+function findSequence() {
+  const raw = $('seqText').value.trim();
+  const tokens = raw.split(/\s+/).map(t => ({ raw: t, norm: normWord(t) })).filter(t => t.norm);
+  const sel = Number($('seqSpeaker').value);
+  const targetSpk = sel >= 0 ? speakers[sel] : null;
+  const minT = bufStart();
 
-// Drawn at one fifth of the screen size and scaled up, which keeps it cheap and soft.
-function drawBg(now) {
-  const c = bctx, W = bg.width, H = bg.height, t = now / 1000 * (CALM ? 0.35 : 1);
-  let low = 0, mid = 0, high = 0, wave = null;
-  if (an && listening) {
-    if (!fq) { fq = new Uint8Array(an.frequencyBinCount); td = new Uint8Array(an.fftSize); }
-    an.getByteFrequencyData(fq); an.getByteTimeDomainData(td);
-    const n = fq.length;
-    for (let i = 0; i < n; i++) {
-      const v = fq[i] / 255;
-      if (i < n * 0.06) low += v; else if (i < n * 0.25) mid += v; else high += v;
+  const pool = [];
+  for (const L of lines) {
+    if (targetSpk && L.sp !== targetSpk) continue;
+    for (const w of L.words) {
+      if (!w.ok || w.e <= minT) continue;
+      pool.push({ norm: normWord(w.w), w: w.w, s: w.s, e: w.e, sp: L.sp });
     }
-    low /= n * 0.06; mid /= n * 0.19; high /= n * 0.75;
-    wave = td;
-  }
-  sm.low += (low - sm.low) * 0.2; sm.mid += (mid - sm.mid) * 0.2; sm.high += (high - sm.high) * 0.2;
-
-  c.globalCompositeOperation = 'source-over';
-  c.fillStyle = DARK ? '#0a0d14' : '#e9eef8';
-  c.fillRect(0, 0, W, H);
-  c.globalCompositeOperation = DARK ? 'screen' : 'multiply';
-  const blobs = [
-    { x: 0.2 + 0.1 * Math.sin(t * 0.3), y: 0.25 + 0.08 * Math.cos(t * 0.4), r: 0.5 + sm.low * 0.8,
-      col: DARK ? '10,132,255' : '130,185,255' },
-    { x: 0.8 + 0.1 * Math.cos(t * 0.25), y: 0.3 + 0.1 * Math.sin(t * 0.35), r: 0.45 + sm.mid * 0.9,
-      col: DARK ? '191,90,242' : '255,185,225' },
-    { x: 0.5 + 0.18 * Math.sin(t * 0.2), y: 0.85 + 0.05 * Math.cos(t * 0.5), r: 0.55 + sm.high * 0.9,
-      col: DARK ? '48,209,88' : '190,255,215' }
-  ];
-  for (const b of blobs) {
-    const R = Math.max(W, H) * b.r, cx = b.x * W, cy = b.y * H;
-    const g = c.createRadialGradient(cx, cy, 0, cx, cy, R);
-    g.addColorStop(0, `rgba(${b.col},0.6)`);
-    g.addColorStop(1, `rgba(${b.col},0)`);
-    c.fillStyle = g;
-    c.fillRect(0, 0, W, H);
   }
 
-  // Voice ribbon across the middle: the live waveform, or a gentle line when idle.
-  c.globalCompositeOperation = 'source-over';
-  c.strokeStyle = DARK ? 'rgba(255,255,255,0.45)' : 'rgba(20,30,50,0.25)';
-  c.lineWidth = 2;
-  c.beginPath();
-  const amp = H * 0.22 * (listening ? 1 : 0.25);
-  for (let x = 0; x <= W; x += 2) {
-    const i = wave ? Math.floor(x / W * (wave.length - 1)) : 0;
-    const v = wave ? (wave[i] - 128) / 128 : 0;
-    const y = H * 0.5 + (wave ? v * amp * 2.2 : Math.sin(x / W * 6.28 + t) * amp * 0.4);
-    x === 0 ? c.moveTo(x, y) : c.lineTo(x, y);
+  return tokens.map(tok => {
+    const match = pool.find(p => p.norm === tok.norm) || null;
+    return { raw: tok.raw, match };
+  });
+}
+
+function renderSeqPreview(results) {
+  const box = $('seqPreview');
+  box.textContent = '';
+  for (const r of results) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = r.match ? 'seq-chip' : 'seq-chip miss';
+    b.textContent = r.raw;
+    if (r.match) {
+      b.style.background = r.match.sp ? r.match.sp.color : '#8e8e93';
+      b.title = `Play "${r.match.w}" (${r.match.sp ? r.match.sp.name : 'Unknown'})`;
+      b.onclick = () => playRange(r.match.s, r.match.e);
+    } else {
+      b.disabled = true;
+      b.title = 'Word not found in the selected speaker\'s audio';
+    }
+    box.appendChild(b);
   }
-  c.stroke();
+}
+
+function playSequence() {
+  if (!ctx) { $('seqStatus').textContent = 'Start listening once to record audio first.'; return; }
+  const results = findSequence();
+  renderSeqPreview(results);
+  if (!results.length) { $('seqStatus').textContent = 'Type a sentence first.'; return; }
+
+  const clips = results.filter(r => r.match).map(r => r.match);
+  const missing = results.length - clips.length;
+  if (!clips.length) { $('seqStatus').textContent = 'None of those words were found for that speaker.'; return; }
+
+  stopPlayback();
+  const myToken = ++seqToken;
+  const useClean = $('clean').checked;
+  const statusEl = $('seqStatus');
+  statusEl.textContent = `Playing ${clips.length} of ${results.length} word${results.length === 1 ? '' : 's'}` + (missing ? ` (${missing} missing)` : '') + '…';
+
+  let idx = 0;
+  function next() {
+    if (myToken !== seqToken || idx >= clips.length) {
+      if (myToken === seqToken) statusEl.textContent = `Done. Played ${clips.length} of ${results.length} word${results.length === 1 ? '' : 's'}` + (missing ? ` (${missing} missing).` : '.');
+      return;
+    }
+    const c = clips[idx++];
+    const rawAudio = slice(c.s - 0.04, c.e + 0.04);
+    const y = useClean ? clean(rawAudio, true) : rawAudio;
+    if (!y.length) { next(); return; }
+    const buf = ctx.createBuffer(1, y.length, SR16);
+    buf.copyToChannel(y, 0);
+    const src = ctx.createBufferSource();
+    src.buffer = buf; src.connect(ctx.destination);
+    psrc = src;
+    src.onended = () => {
+      if (myToken !== seqToken) return;
+      psrc = null;
+      setTimeout(next, 55);
+    };
+    ctx.resume().then(() => { if (myToken === seqToken) src.start(); });
+  }
+  next();
 }
 
 /* ---------- timeline drawing ---------- */
@@ -579,7 +526,9 @@ function viewRange(now) {
   return [vs, Math.max(ve, vs + 1)];
 }
 
-function rr(c, x, y, w, h) { if (c.roundRect) c.roundRect(x, y, w, h, 8); else c.rect(x, y, w, h); }
+function rr(c, x, y, w, h) {
+  if (c.roundRect) c.roundRect(x, y, w, h, 8); else c.rect(x, y, w, h);
+}
 
 function niceStep(x) {
   for (const s of [1, 2, 5, 10, 15, 30, 60, 120, 300]) if (s >= x) return s;
@@ -598,7 +547,7 @@ function drawTimeline(now) {
   c.clearRect(0, 0, W, H);
   const [vs, ve] = viewRange(now), span = ve - vs, X = t => (t - vs) / span * W;
   const ink = DARK ? '255,255,255' : '20,20,30';
-  const lvl = [6, H * 0.5], vox = [H * 0.56, H * 0.84];
+  const lvl = [6, H * 0.56], spk = [H * 0.62, H * 0.85];
 
   c.fillStyle = `rgba(${ink},0.4)`;
   const bw = Math.max(1, W / span * 0.05);
@@ -609,24 +558,16 @@ function drawTimeline(now) {
   }
 
   c.font = '600 14px -apple-system, system-ui, sans-serif';
-  c.fillStyle = `rgba(${ink},0.65)`;
+  c.fillStyle = `rgba(${ink},0.6)`;
   c.fillText('Level', 10, lvl[0] + 14);
-  c.fillText('Voice', 10, vox[0] + 14);
+  c.fillText('Speech', 10, spk[0] + 14);
 
-  const soundSegs = voices.concat(curV ? [curV] : []);
-  for (const v of soundSegs) {
-    if (v.t1 < vs || v.t0 > ve) continue;
-    const x0 = X(v.t0), x1 = Math.max(X(v.t1), x0 + 4);
-    c.globalAlpha = 0.45;
-    c.fillStyle = VOICE_COL;
-    c.beginPath(); rr(c, x0, vox[0] + 4, x1 - x0, vox[1] - vox[0] - 8); c.fill();
-  }
   for (const L of lines) {
     if (L.t1 < vs || L.t0 > ve) continue;
     const x0 = X(L.t0), x1 = Math.max(X(L.t1), x0 + 4);
-    c.globalAlpha = 0.95;
-    c.fillStyle = L.sp ? L.sp.color : VOICE_COL;
-    c.beginPath(); rr(c, x0, vox[0] + 10, x1 - x0, vox[1] - vox[0] - 20); c.fill();
+    c.globalAlpha = 0.9;
+    c.fillStyle = L.sp ? L.sp.color : '#8e8e93';
+    c.beginPath(); rr(c, x0, spk[0] + 6, x1 - x0, spk[1] - spk[0] - 12); c.fill();
   }
   c.globalAlpha = 1;
 
@@ -636,7 +577,7 @@ function drawTimeline(now) {
 
   const step = niceStep(span / 6);
   c.font = '13px -apple-system, system-ui, sans-serif';
-  c.fillStyle = `rgba(${ink},0.65)`;
+  c.fillStyle = `rgba(${ink},0.6)`;
   for (let t = Math.ceil(vs / step) * step; t <= ve; t += step) c.fillText(fmt(t), X(t) + 3, H - 6);
 }
 
@@ -646,58 +587,40 @@ function seekFromEvent(e) {
   cursor = clamp(vs + (e.clientX - r.left) / r.width * (ve - vs), bufStart(), now);
 }
 
-/* ---------- timeline list ---------- */
+/* ---------- rendering the timeline list ---------- */
 function renderItems() {
   const box = $('items');
   box.textContent = '';
-  const orphans = voices.filter(v => !lines.some(L => v.t0 < L.t1 && v.t1 > L.t0));
-  const items = [
-    ...lines.map(L => ({ t: L.t0, L })),
-    ...orphans.map(v => ({ t: v.t0, v }))
-  ].sort((a, b) => a.t - b.t);
+  const items = lines.slice().sort((a, b) => a.t0 - b.t0);
   if (!items.length) {
     const p = document.createElement('p'); p.className = 'empty';
     p.textContent = 'Nothing yet. Start listening and talk.';
     box.appendChild(p);
     return;
   }
-  for (const it of items) {
+  for (const L of items) {
     const row = document.createElement('div');
     row.className = 'item';
-    const t = document.createElement('div'); t.className = 't'; t.textContent = fmt(it.t);
+    const t = document.createElement('div'); t.className = 't'; t.textContent = fmt(L.t0);
     const body = document.createElement('div');
-    if (it.L) {
-      const L = it.L;
-      const chip = document.createElement('span');
-      chip.className = 'chip';
-      chip.textContent = L.sp ? L.sp.name : 'Unknown';
-      chip.style.background = L.sp ? L.sp.color : VOICE_COL;
-      const p = document.createElement('p'); p.className = 'text';
-      L.words.forEach((w, i) => {
-        if (i) p.appendChild(document.createTextNode(' '));
-        const b = document.createElement('button');
-        b.className = 'word'; b.textContent = w.w; b.disabled = !w.ok;
-        b.title = w.ok ? 'Play this word' : 'No audio for this line';
-        b.onclick = () => playRange(w.s, w.e);
-        p.appendChild(b);
-      });
-      const play = document.createElement('button');
-      play.className = 'pill small'; play.style.marginTop = '10px';
-      play.textContent = 'Play line'; play.disabled = !L.ok;
-      play.onclick = () => playRange(L.t0, L.t1);
-      body.append(chip, p, play);
-    } else {
-      const v = it.v;
-      const s = document.createElement('div'); s.className = 'voice';
-      const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = VOICE_COL;
-      const name = document.createElement('span');
-      name.textContent = `Voice heard, not transcribed · ${(v.t1 - v.t0).toFixed(1)} s`;
-      const play = document.createElement('button');
-      play.className = 'pill small'; play.style.marginLeft = 'auto'; play.textContent = 'Play';
-      play.onclick = () => playRange(v.t0, v.t1);
-      s.append(dot, name, play);
-      body.appendChild(s);
-    }
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.textContent = L.sp ? L.sp.name : 'Unknown';
+    chip.style.background = L.sp ? L.sp.color : '#8e8e93';
+    const p = document.createElement('p'); p.className = 'text';
+    L.words.forEach((w, i) => {
+      if (i) p.appendChild(document.createTextNode(' '));
+      const b = document.createElement('button');
+      b.className = 'word'; b.textContent = w.w; b.disabled = !w.ok;
+      b.title = w.ok ? 'Play this word' : 'No audio for this line';
+      b.onclick = () => playRange(w.s, w.e);
+      p.appendChild(b);
+    });
+    const play = document.createElement('button');
+    play.className = 'pill'; play.style.marginTop = '10px'; play.style.fontSize = '.95rem';
+    play.textContent = 'Play line'; play.disabled = !L.ok;
+    play.onclick = () => playRange(L.t0, L.t1);
+    body.append(chip, p, play);
     row.append(t, body);
     box.appendChild(row);
   }
@@ -707,6 +630,21 @@ function renderItems() {
 function renderSpeakers() {
   const box = $('speakers');
   box.textContent = '';
+
+  const sel = $('seqSpeaker');
+  const prevVal = sel.value;
+  sel.textContent = '';
+  const anyOpt = document.createElement('option');
+  anyOpt.value = '-1'; anyOpt.textContent = 'Any speaker';
+  sel.appendChild(anyOpt);
+
+  speakers.forEach((s, i) => {
+    const opt = document.createElement('option');
+    opt.value = String(i); opt.textContent = s.name;
+    sel.appendChild(opt);
+  });
+  if ([...sel.options].some(o => o.value === prevVal)) sel.value = prevVal;
+
   if (!speakers.length) {
     const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'No speakers yet.';
     box.appendChild(p);
@@ -717,7 +655,7 @@ function renderSpeakers() {
     const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = s.color;
     const input = document.createElement('input');
     input.value = s.name; input.maxLength = 40; input.setAttribute('aria-label', 'Speaker name');
-    input.onchange = () => { s.name = input.value.trim() || s.name; renderItems(); };
+    input.onchange = () => { s.name = input.value.trim() || s.name; renderItems(); renderSpeakers(); };
     const n = document.createElement('span'); n.className = 'small';
     n.textContent = `${s.n} line${s.n === 1 ? '' : 's'}`;
     row.append(dot, input, n);
@@ -744,10 +682,9 @@ async function start() {
   rec.lang = navigator.language || 'en-US';
   rec.onresult = e => {
     const now = T();
-    let interim = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i];
-      if (r.isFinal) onFinal(r[0].transcript.trim(), now);
+      if (r.isFinal) { interim = ''; onFinal(r[0].transcript.trim(), now); }
       else interim = r[0].transcript;
     }
     setStatus(interim ? `Hearing: ${interim}` : 'Listening.');
@@ -771,8 +708,7 @@ function stop() {
   listening = false;
   if (rec) { try { rec.stop(); } catch (e) { /* already stopped */ } }
   if (stream) stream.getTracks().forEach(t => t.stop());
-  stream = null;
-  closeV();
+  stream = null; interim = '';
   cursor = T();
   updateToggle();
   setStatus('Stopped. You can still play back and tap anything in the last 10 minutes.');
@@ -781,27 +717,28 @@ function stop() {
 function clearAll() {
   if (listening) stop();
   stopPlayback();
-  total = 0; acc = 0; feats = []; levels = []; voices = []; curV = null;
-  lines = []; speakers = []; cursor = 0; floorDb = null;
+  total = 0; acc = 0; levels = [];
+  lines = []; speakers = []; cursor = 0;
+  $('seqPreview').textContent = '';
+  $('seqStatus').textContent = 'Plays matching words in the order you typed them, pulled from the selected speaker.';
   renderItems(); renderSpeakers();
   setStatus('Cleared. Audio and speakers from this session are gone.');
 }
 
 function copyAll() {
-  const rows = lines.map(L => ({ t: L.t0, s: `${fmt(L.t0)}  ${L.sp ? L.sp.name : 'Unknown'}: ${L.text}` }))
-    .sort((a, b) => a.t - b.t);
+  const rows = lines.slice().sort((a, b) => a.t0 - b.t0)
+    .map(L => `${fmt(L.t0)}  ${L.sp ? L.sp.name : 'Unknown'}: ${L.text}`);
   if (!rows.length) { setStatus('Nothing to copy yet.'); return; }
-  navigator.clipboard.writeText(rows.map(r => r.s).join('\n'))
+  navigator.clipboard.writeText(rows.join('\n'))
     .then(() => setStatus('Timeline copied.'))
     .catch(() => setStatus('Copying is blocked here. Select the text and copy it instead.'));
 }
 
-function frame(now) {
-  const t = T();
-  if (listening && !playing) cursor = t;
-  drawBg(now);
-  drawTimeline(t);
-  $('time').textContent = `${fmt(pos())} / ${fmt(t)}`;
+function frame() {
+  const now = T();
+  if (listening && !playing) cursor = now;
+  drawTimeline(now);
+  $('time').textContent = `${fmt(pos())} / ${fmt(now)}`;
   $('play').textContent = playing ? 'Pause' : 'Play';
   requestAnimationFrame(frame);
 }
@@ -810,6 +747,10 @@ $('toggle').addEventListener('click', () => (listening ? stop() : start()));
 $('play').addEventListener('click', () => (playing ? stopPlayback() : playFromTime(cursor)));
 $('copy').addEventListener('click', copyAll);
 $('clear').addEventListener('click', clearAll);
+$('seqPlay').addEventListener('click', playSequence);
+$('seqText').addEventListener('keydown', e => { if (e.key === 'Enter') playSequence(); });
+$('seqText').addEventListener('input', () => renderSeqPreview(findSequence()));
+$('seqSpeaker').addEventListener('change', () => renderSeqPreview(findSequence()));
 document.querySelectorAll('#zoom button').forEach(b => b.addEventListener('click', () => {
   zoom = Number(b.dataset.z);
   document.querySelectorAll('#zoom button').forEach(x => x.classList.toggle('on', x === b));
@@ -819,13 +760,6 @@ let dragging = false;
 cv.addEventListener('pointerdown', e => { dragging = true; cv.setPointerCapture(e.pointerId); stopPlayback(); seekFromEvent(e); });
 cv.addEventListener('pointermove', e => { if (dragging) seekFromEvent(e); });
 cv.addEventListener('pointerup', () => { dragging = false; playFromTime(cursor); });
-
-// Installable offline shell. Skipped where service workers aren't allowed.
-try {
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-  }
-} catch (e) { /* not allowed in this context */ }
 
 renderItems(); renderSpeakers(); updateToggle();
 if (!SR) setStatus('This browser has no speech recognition. Chrome or Edge work best.');
